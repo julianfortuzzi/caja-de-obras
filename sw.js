@@ -2,9 +2,9 @@
    La página principal se busca primero en internet, así las actualizaciones llegan solas;
    si no hay conexión (o tarda mucho) se usa la copia guardada. Los datos no pasan por acá:
    van directo a Firebase. */
-const VERSION = "9339b61258";
+const VERSION = "1b5bdb22db";
 const CACHE = 'caja-' + VERSION;
-const ARCHIVOS = ["./","manifest.webmanifest?v=3d41a44c89","config.js?v=2cee90dac1","nube.js?v=6e291db3fe","fuentes/fuentes.css?v=67b6b4b41f","fuentes/barlow-400.woff2","fuentes/barlow-500.woff2","fuentes/barlow-600.woff2","fuentes/barlow-700.woff2","fuentes/big-shoulders-display.woff2","iconos/apple-touch-icon.png","iconos/icono-192.png","iconos/icono-512.png","iconos/icono-maskable-512.png"];
+const ARCHIVOS = ["./","manifest.webmanifest?v=3d41a44c89","config.js?v=831a9d5ff7","nube.js?v=6e291db3fe","fuentes/fuentes.css?v=67b6b4b41f","fuentes/barlow-400.woff2","fuentes/barlow-500.woff2","fuentes/barlow-600.woff2","fuentes/barlow-700.woff2","fuentes/big-shoulders-display.woff2","iconos/apple-touch-icon.png","iconos/icono-192.png","iconos/icono-512.png","iconos/icono-maskable-512.png"];
 const RAIZ = self.registration.scope;                 // la carpeta de la app; termina en "/"
 const CAMINO = new URL(RAIZ).pathname;
 const ESPERA = 4000;
