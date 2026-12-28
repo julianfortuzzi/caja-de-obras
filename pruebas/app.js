@@ -34,7 +34,7 @@ const out = [];
 const ok = (name, cond, extra) => out.push((cond ? 'OK   ' : 'FALLA ') + name + (extra !== undefined ? ' -> ' + JSON.stringify(extra) : ''));
 const path = require('path'), fs = require('fs');
 const SALIDA = path.join(__dirname, '.salida'); fs.mkdirSync(SALIDA, { recursive: true });
-const URL = 'file://' + path.join(__dirname, '..', 'index.html');
+const URL = 'file://' + path.join(__dirname, '..', 'app.html');
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const mk = async (scheme, datos) => {

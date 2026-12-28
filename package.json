@@ -3,11 +3,13 @@
   "private": true,
   "version": "1.0.0",
   "description": "Caja de obras: app para llevar la plata de las obras desde el celular",
+  "homepage": "https://julianfortuzzi.github.io/caja-de-obras/",
   "scripts": {
     "construir": "node aparte/construir.mjs",
     "build": "node aparte/construir.mjs",
     "emuladores": "npx --yes firebase-tools@15 emulators:start --only auth,firestore --project demo-caja",
-    "probar": "node pruebas/todo.js"
+    "probar": "node pruebas/todo.js",
+    "en-linea": "node pruebas/en-linea.js"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

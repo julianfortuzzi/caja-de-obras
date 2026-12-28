@@ -2,7 +2,7 @@
    Dentro de Claude, la app recibe de la plataforma dónde guardar (window.claude.use('db')).
    Acá ese lugar lo ocupa este archivo: pide correo y clave (Firebase Authentication) y guarda
    en Cloud Firestore, en usuarios/{uid}/..., con la misma forma de datos y las mismas llamadas
-   que usa la app. Así index.html es el mismo en los dos lados. */
+   que usa la app. Así app.html es la misma en los dos lados. */
 import { initializeApp } from 'firebase/app';
 import {
   initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, inMemoryPersistence,

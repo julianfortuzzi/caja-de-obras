@@ -10,27 +10,28 @@ En este repositorio no hay datos de nadie: solo el programa. Los datos de cada u
 
 | Carpeta o archivo | Qué es |
 |---|---|
-| `index.html` | La app completa, en una sola página. Es la misma que corre dentro de Claude. |
+| `app.html` | La app completa, en una sola página. Es la misma que corre dentro de Claude (allá se guarda con el nombre `index.html`). |
 | `aparte/` | Lo que la vuelve una app instalable fuera de Claude (ver abajo). |
-| `docs/` | El sitio ya armado. Es lo que publica GitHub Pages. **No se edita a mano.** |
+| `index.html`, `nube.js`, `config.js`, `sw.js`, `manifest.webmanifest`, `fuentes/`, `iconos/` | El sitio ya armado, en la raíz: es lo que publica GitHub Pages. **No se editan a mano:** salen de `npm run construir`. |
 | `pruebas/` | Pruebas automáticas. |
 
 Dentro de `aparte/`:
 
 - `nube.src.js`: la entrada con correo y clave (Firebase Authentication) y el guardado en Cloud Firestore.
-  Le da a la app las mismas llamadas que le da Claude (`window.claude.use('db')`), así `index.html` no cambia.
+  Le da a la app las mismas llamadas que le da Claude (`window.claude.use('db')`), así `app.html` no cambia.
 - `sw.src.js`: deja la app instalada en el teléfono, para que abra rápido y también sin señal, y trae las versiones nuevas.
-- `config.js`: a qué proyecto de Firebase se conecta. No es una clave secreta (ver "Seguridad").
+- `config.js`: a qué proyecto de Firebase se conecta (se copia tal cual a la raíz). No es una clave secreta (ver "Seguridad").
 - `firestore.rules`: las reglas de la base de datos.
 - `manifest.webmanifest`, `iconos/`, `fuentes/`: nombre, ícono y tipografías de la app instalada.
-- `construir.mjs`: arma `docs/` con todo lo anterior.
+- `construir.mjs`: arma el sitio en la raíz con todo lo anterior.
 
 ## Cambiar algo
 
-1. Editar `index.html` (o algo de `aparte/`).
+1. Editar `app.html` (o algo de `aparte/`).
 2. `npm install` (solo la primera vez) y `npm run construir`.
 3. `npm run probar` (ver "Pruebas").
-4. Subir los cambios. GitHub Pages publica `docs/` solo, en uno o dos minutos.
+4. Subir los cambios, con el sitio armado incluido. GitHub Pages lo publica solo, en uno o dos minutos.
+5. `npm run en-linea` comprueba que lo publicado es lo que está en el repositorio.
 
 Los teléfonos reciben la versión nueva la próxima vez que abren la app. Si estaba abierta, arriba a la derecha
 aparece "Versión nueva · Actualizar".
@@ -48,7 +49,8 @@ aparece "Versión nueva · Actualizar".
 7. Recomendado: Authentication → Configuración → Acciones del usuario → destildar "Habilitar creación (registro)",
    para que nadie más pueda crearse una cuenta.
 
-**GitHub Pages:** Settings → Pages → "Deploy from a branch" → rama `main`, carpeta `/docs`.
+**GitHub Pages:** Settings → Pages → "Deploy from a branch" → rama `main`, carpeta `/ (root)`. El repositorio tiene que ser público
+(con el plan gratuito de GitHub).
 
 **En el teléfono:** abrir la dirección de la página y elegir "Agregar a pantalla principal" (Android, en Chrome)
 o Compartir → "Agregar a inicio" (iPhone, en Safari).
@@ -94,6 +96,7 @@ npm run probar         # en otra: todas las pruebas
 - `pruebas/subcarpeta.js`: servida en una subcarpeta, como en GitHub Pages.
 - `pruebas/traspaso.js`: bajar la copia en la versión de Claude y cargarla acá; compara pantalla por pantalla.
 - `pruebas/politica.js`: la política de seguridad deja llegar a Google y a nadie más (necesita internet).
+- `pruebas/en-linea.js` (`npm run en-linea`): revisa el sitio ya publicado. No entra en `npm run probar`.
 
 Todos los nombres y montos de las pruebas son inventados.
 

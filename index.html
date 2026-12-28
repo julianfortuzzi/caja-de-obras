@@ -2,11 +2,22 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-gAGkwOBy/fHMbpHbCv1digcE+Th6pfe0XZfhpkxgv+E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google.com/images/cleardot.gif; font-src 'self'; connect-src 'self' https://*.googleapis.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="caja:version" content="fa298d5abd">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Caja de obras</title>
-<meta name="claude:search" content="Aplicación para llevar la plata de obras de construcción desde el celular. En cada obra se anotan el presupuesto, las entregas del cliente, los gastos, los retiros y el avance, y se ve la ganancia, lo que queda en caja y si se puede retirar plata, con barras de avance con forma de cinta métrica. Cada obra tiene su lista de empleados con los días que trabajó cada uno y muestra cuánto costó su mano de obra; la pestaña Empleados calcula cuánto pagarle a cada uno en la semana. También sirve como control de obras, caja de obra, planilla de asistencia o liquidación semanal de jornales.">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Big+Shoulders+Display:wght@700;800;900&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest?v=3d41a44c89">
+<meta name="theme-color" content="#E6E9E7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C1422" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Caja de obras">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" sizes="192x192" href="iconos/icono-192.png">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+<meta name="description" content="La plata de cada obra, la mano de obra y cuánto pagarle a cada empleado.">
+<link rel="stylesheet" href="fuentes/fuentes.css?v=67b6b4b41f">
 <style>
 :root{
   /* Plan: una sola columna al ancho del celular. Arriba, la pizarra con la caja de la empresa;
@@ -301,6 +312,8 @@ input[type=range]{width:100%;height:36px;accent-color:var(--accent)}
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 
+<script src="config.js?v=2cee90dac1"></script>
+<script src="nube.js?v=6e291db3fe"></script>
 <script>
 (function(){
 'use strict';

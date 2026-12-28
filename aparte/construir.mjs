@@ -1,8 +1,11 @@
 #!/usr/bin/env node
-/* Arma el sitio de la app instalable (carpeta docs/) a partir de index.html,
-   que es la misma app que corre dentro de Claude. Uso: npm run construir
+/* Arma el sitio de la app instalable a partir de app.html, que es la misma app que corre dentro de Claude.
+   Uso: npm run construir
 
-   Qué cambia respecto de index.html:
+   El sitio queda en la raíz del repositorio, que es lo que publica GitHub Pages: index.html, nube.js, config.js,
+   sw.js, manifest.webmanifest, fuentes/ e iconos/. Esos archivos salen de acá: no se editan a mano.
+
+   Qué cambia respecto de app.html:
    - se le agrega nube.js (entrada con correo y clave + datos en Firestore) y config.js;
    - las tipografías se sirven desde acá en vez de Google Fonts;
    - se suman el manifiesto, los íconos y el service worker para poder instalarla en el teléfono. */
@@ -13,18 +16,21 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const aqui = dirname(fileURLToPath(import.meta.url)), raiz = resolve(aqui, '..');
-const salida = resolve(process.env.CAJA_SALIDA || join(raiz, 'docs'));
+const salida = resolve(process.env.CAJA_SALIDA || raiz);                              // las pruebas lo arman en otra carpeta
 const archivoConfig = resolve(process.env.CAJA_CONFIG || join(aqui, 'config.js'));
-const archivoPagina = resolve(process.env.CAJA_PAGINA || join(raiz, 'index.html'));   // solo las pruebas usan otra
+const archivoPagina = resolve(process.env.CAJA_PAGINA || join(raiz, 'app.html'));     // solo las pruebas usan otra
+const GENERADO = ['index.html', 'nube.js', 'config.js', 'sw.js', 'manifest.webmanifest', '.nojekyll', 'fuentes', 'iconos'];
 const huella = b => createHash('sha256').update(b).digest('hex').slice(0, 10);
 function cambiar(texto, patron, nuevo, que) {
   const n = typeof patron === 'string' ? texto.split(patron).length - 1 : (texto.match(new RegExp(patron.source, patron.flags.includes('g') ? patron.flags : patron.flags + 'g')) || []).length;
-  if (n !== 1) throw new Error('construir: esperaba encontrar una vez "' + que + '" en index.html y aparece ' + n + ' veces');
+  if (n !== 1) throw new Error('construir: esperaba encontrar una vez "' + que + '" en la página y aparece ' + n + ' veces');
   return texto.replace(patron, () => nuevo);
 }
 
-rmSync(salida, { recursive: true, force: true });
+// Se borra solo lo que este programa genera: en la raíz del repositorio el sitio convive con sus fuentes.
+if (GENERADO.some(f => [archivoPagina, archivoConfig].includes(resolve(salida, f)))) throw new Error('construir: la página y la configuración de origen no pueden ser archivos del sitio armado');
 mkdirSync(salida, { recursive: true });
+for (const f of GENERADO) rmSync(join(salida, f), { recursive: true, force: true });
 
 /* 1. La conexión con Firebase, en un solo archivo */
 await build({
@@ -52,7 +58,7 @@ const v = {
 /* 3. La página */
 let html = readFileSync(archivoPagina, 'utf8');
 const guiones = html.match(/<script>([\s\S]*?)<\/script>/g) || [];
-if (guiones.length !== 1 || /<script\s/.test(html)) throw new Error('construir: index.html tiene que tener un solo <script> y sin atributos');
+if (guiones.length !== 1 || /<script\s/.test(html)) throw new Error('construir: la página tiene que tener un solo <script> y sin atributos');
 const codigo = /<script>([\s\S]*?)<\/script>/.exec(html)[1];
 const sello = createHash('sha256').update(codigo, 'utf8').digest('base64');
 const enPrueba = /emuladores\s*:/.test(config);   // la configuración de las pruebas apunta a Firebase local

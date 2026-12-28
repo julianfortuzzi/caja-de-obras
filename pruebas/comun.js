@@ -39,7 +39,7 @@ function servidor(dir, puerto, prefijo = '') {   // prefijo: como GitHub Pages, 
   return new Promise(r => srv.listen(puerto, '127.0.0.1', () => r({ estado, cerrar: () => srv.close() })));
 }
 function armar(dir, marca, config) {
-  let pagina = path.join(REPO, 'index.html');
+  let pagina = path.join(REPO, 'app.html');
   if (marca) {
     let s = fs.readFileSync(pagina, 'utf8');
     if (s.split("'Cuenta y copia de seguridad'").length !== 2) throw new Error('marca');

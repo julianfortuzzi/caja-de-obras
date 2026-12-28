@@ -38,7 +38,7 @@ const real = require(process.argv[2] ? path.resolve(process.argv[2]) : './semill
   pA.on('pageerror', e => errs.push('claude pageerror: ' + e.message));
   pA.on('console', m => { if (m.type() === 'error') errs.push('claude console: ' + m.text().slice(0, 200)); });
   await pA.addInitScript(mock, real);
-  await pA.goto('file://' + path.join(REPO, 'index.html'));
+  await pA.goto('file://' + path.join(REPO, 'app.html'));
   await pA.waitForSelector('.cards');
   const vA = await recorrer(pA, 'claude');
   const antes = await pA.evaluate(() => window.__writes.length);
