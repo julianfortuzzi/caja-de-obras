@@ -1,0 +1,1844 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caja de obras</title>
+<meta name="claude:search" content="Aplicación para llevar la plata de obras de construcción desde el celular. En cada obra se anotan el presupuesto, las entregas del cliente, los gastos, los retiros y el avance, y se ve la ganancia, lo que queda en caja y si se puede retirar plata, con barras de avance con forma de cinta métrica. Cada obra tiene su lista de empleados con los días que trabajó cada uno y muestra cuánto costó su mano de obra; la pestaña Empleados calcula cuánto pagarle a cada uno en la semana. También sirve como control de obras, caja de obra, planilla de asistencia o liquidación semanal de jornales.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Big+Shoulders+Display:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Plan: una sola columna al ancho del celular. Arriba, la pizarra con la caja de la empresa;
+     cada obra es un cartel con su cinta métrica de avance; las acciones quedan abajo, al alcance del pulgar.
+     Dos pestañas arriba: Obras y Empleados, con la asistencia de la semana como una fila de siete días por persona. */
+  --bg:#E6E9E7; --surface:#F6F7F5; --ink:#14213A; --ink-2:#52617B; --line:#C9D0D4;
+  --accent:#F4B400; --on-accent:#1C1600; --tape-track:#FBEDBD; --tape-tick:#7A6410;
+  --board:#14213A; --on-board:#F4F6F3; --on-board-2:#AAB7CC; --board-line:#33435F;
+  --good:#17703F; --good-bg:#DCEFE3; --warn:#8A5600; --warn-bg:#FBEBC6; --bad:#B3261E; --bad-bg:#F8E1DD; --mute-bg:#DDE2E5;
+  --s-emp:#ec4647; --s-mat:#6a4ce2; --s-ret:#00b894; --s-caja:#f2a600;
+  --focus:#2458B0; --scrim:rgba(10,16,28,.55);
+  --f-display:"Big Shoulders Display","Barlow Condensed","Arial Narrow",sans-serif;
+  --f-body:"Barlow","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0C1422; --surface:#152037; --ink:#E9EEF6; --ink-2:#9EAEC7; --line:#2C3C5A;
+    --accent:#F4B400; --on-accent:#1C1600; --tape-track:#3A3212; --tape-tick:#C9B15A;
+    --board:#21335A; --on-board:#F4F6F3; --on-board-2:#AEBBD2; --board-line:#3D5080;
+    --good:#5FCF99; --good-bg:#12301F; --warn:#F2BC57; --warn-bg:#392B0C; --bad:#FF8F80; --bad-bg:#3B1917; --mute-bg:#1D2A45;
+    --s-emp:#eb6263; --s-mat:#9887ef; --s-ret:#00a888; --s-caja:#d28e05;
+    --focus:#8AB4FF; --scrim:rgba(3,6,12,.7);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0C1422; --surface:#152037; --ink:#E9EEF6; --ink-2:#9EAEC7; --line:#2C3C5A;
+  --accent:#F4B400; --on-accent:#1C1600; --tape-track:#3A3212; --tape-tick:#C9B15A;
+  --board:#21335A; --on-board:#F4F6F3; --on-board-2:#AEBBD2; --board-line:#3D5080;
+  --good:#5FCF99; --good-bg:#12301F; --warn:#F2BC57; --warn-bg:#392B0C; --bad:#FF8F80; --bad-bg:#3B1917; --mute-bg:#1D2A45;
+  --s-emp:#eb6263; --s-mat:#9887ef; --s-ret:#00a888; --s-caja:#d28e05;
+  --focus:#8AB4FF; --scrim:rgba(3,6,12,.7);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--f-body)}
+body.con-hoja{overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+h1,h2,h3,p,dl,dd{margin:0}
+a{color:inherit}
+[hidden]{display:none !important}
+:focus-visible{outline:2.5px solid var(--focus);outline-offset:2px}
+svg{flex:none}
+
+/* Encabezado: reemplaza la fila de la plataforma */
+claude-header{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;position:sticky;top:0;z-index:20;background:var(--bg);font-size:14px;
+  --claude-color:var(--ink);--claude-background:var(--bg);--claude-font-family:var(--f-body)}
+#cab{display:flex;align-items:center;min-width:0}
+.marca{font:800 18px/1 var(--f-display);text-transform:uppercase;letter-spacing:.05em}
+.hbtn{height:28px;display:inline-flex;align-items:center;gap:2px;padding:0 8px 0 2px;border-radius:6px;text-decoration:none;font-weight:600}
+.hbtn svg{width:18px;height:18px}
+#estado{margin-left:auto;font-size:12px;color:var(--ink-2);white-space:nowrap}
+
+main{max-width:720px;margin:0 auto;padding:8px 16px 112px;display:flex;flex-direction:column;gap:16px}
+
+/* Pizarra: la caja de toda la empresa */
+.board{background:var(--board);color:var(--on-board);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:14px;
+  --s-emp:#eb6263; --s-mat:#9887ef; --s-ret:#00a888; --s-caja:#d28e05}
+.board-top{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:500;color:var(--on-board-2)}
+.board .lab{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--on-board-2)}
+.hero{font-weight:700;font-size:clamp(34px,11.6vw,54px);line-height:1.02;letter-spacing:-.01em;overflow-wrap:anywhere}
+.board-in{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:14px;border-top:1px solid var(--board-line);font-size:14px;color:var(--on-board-2)}
+.board-in b{font-size:16px;font-weight:600;color:var(--on-board);white-space:nowrap}
+.cifras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.cifras dt{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--on-board-2)}
+.cifras dd{font-weight:600;font-size:19px;line-height:1.2;overflow-wrap:anywhere}
+
+/* Reparto de la plata: barra fina por partes */
+.seg-bar{display:flex;gap:2px;height:8px}
+.seg-bar span{flex:0 1 0;min-width:4px;border-radius:999px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none}
+.s-emp{background:var(--s-emp)} .s-mat{background:var(--s-mat)} .s-ret{background:var(--s-ret)} .s-caja{background:var(--s-caja)} .s-ent{background:var(--ink)}
+
+/* Aviso de ejemplos */
+.aviso{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 14px;border-radius:12px;border:1.5px dashed var(--ink-2)}
+.aviso p{flex:1 1 220px;font-size:14.5px}
+
+.sec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h2{font:800 21px/1 var(--f-display);text-transform:uppercase;letter-spacing:.04em}
+.filtros{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.filtros::-webkit-scrollbar{display:none}
+.fch{flex:none;height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:none;font-size:14px;font-weight:500;cursor:pointer}
+.fch[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+/* Cartel de cada obra */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.card{display:flex;flex-direction:column;gap:10px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:16px;text-decoration:none}
+.card-top{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 10px}
+.card h3{font:800 30px/.95 var(--f-display);text-transform:uppercase;letter-spacing:.01em;overflow-wrap:anywhere;text-wrap:balance}
+.sub{color:var(--ink-2);font-size:14.5px}
+.card-w{position:relative;display:flex;min-width:0}
+.card-w .card{flex:1;min-width:0}
+.card-w .card-top{padding-right:34px}
+.card-ops{position:absolute;top:8px;right:6px;color:var(--ink-2)}
+.tag{display:inline-block;padding:1px 7px;border-radius:999px;border:1px dashed var(--ink-2);font-size:12px;color:var(--ink-2);white-space:nowrap}
+.linea{font-size:14.5px;color:var(--ink-2)}
+.linea b{color:var(--ink);font-weight:600}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-top:10px;border-top:1px solid var(--line)}
+.duo dt,.trio dt{font-size:13px;color:var(--ink-2)}
+.duo dd{font-weight:700;font-size:20px;line-height:1.2;overflow-wrap:anywhere}
+
+.chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px 4px 7px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;flex:none}
+.chip svg{width:14px;height:14px}
+.v-si{background:var(--good-bg);color:var(--good)} .v-ojo{background:var(--warn-bg);color:var(--warn)}
+.v-no{background:var(--bad-bg);color:var(--bad)} .v-nada{background:var(--mute-bg);color:var(--ink-2)}
+
+/* Cinta métrica de avance */
+.av{display:flex;align-items:center;gap:10px}
+.av>b{font-weight:700;font-size:18px;min-width:3em;text-align:right;white-space:nowrap}
+.tape{position:relative;flex:1;height:18px;border-radius:4px;background:var(--tape-track);overflow:hidden;--p:0%}
+.tape.big{height:28px;border-radius:5px}
+.tape i{position:absolute;inset:0}
+.tape .f{background:var(--accent);clip-path:inset(0 calc(100% - var(--p)) 0 0)}
+.tape .t{color:var(--tape-tick);opacity:.75;clip-path:inset(0 0 0 var(--p));background:
+  repeating-linear-gradient(90deg,currentColor 0 1.5px,transparent 1.5px 10%) 0 0/100% 58% no-repeat,
+  repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 2%) 0 0/100% 30% no-repeat}
+.tape .t.on{color:var(--on-accent);clip-path:inset(0 calc(100% - var(--p)) 0 0)}
+
+/* Vista de una obra */
+.obra-h{display:flex;flex-direction:column;gap:6px;padding-top:4px}
+.obra-t{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.obra-t h1{font:900 clamp(38px,12vw,56px)/.92 var(--f-display);text-transform:uppercase;letter-spacing:.005em;overflow-wrap:anywhere;text-wrap:balance}
+.veredicto{border-radius:16px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px}
+.veredicto .q{font-size:14px;font-weight:600}
+.veredicto .w{display:flex;align-items:center;gap:10px;font:900 46px/1 var(--f-display);text-transform:uppercase;letter-spacing:.01em}
+.veredicto .w svg{width:36px;height:36px}
+.veredicto .monto{font-weight:700;font-size:26px;line-height:1.15;color:var(--ink);overflow-wrap:anywhere}
+.veredicto .x{color:var(--ink);font-size:15px;max-width:62ch}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.panel-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:10px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.trio dd{font-weight:600;font-size:16.5px;overflow-wrap:anywhere}
+.rubros{display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
+.rubro{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:baseline;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer}
+.rubro .rn{grid-column:1/-1;font-weight:600;overflow-wrap:anywhere}
+.rubro .tape{grid-column:1/-1;height:10px;border-radius:3px}
+.rubro .rd{color:var(--ink-2);font-size:14px}
+.rubro .rd b{color:var(--ink);font-weight:600}
+.rubro .rv{font-weight:600;white-space:nowrap}
+.cuenta{display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
+.fila{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.fila:first-child{border-top:0;padding-top:0}
+.fila>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px;min-width:0}
+.fila>span .sw{align-self:center}
+.fila small{color:var(--ink-2);font-size:13px}
+.fila>b{font-weight:600;white-space:nowrap}
+.fila.total{border-top:2px solid var(--ink)}
+.fila.total>span{font-weight:700}
+.fila.total>b{font-weight:700;font-size:18px}
+
+.lista{display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
+.mov{display:grid;grid-template-columns:3.7em minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer}
+.mov:first-child{border-top:0}
+.mov .f{color:var(--ink-2);font-size:14px}
+.mov .q{display:flex;flex-direction:column;min-width:0}
+.mov .q b{font-weight:600;overflow-wrap:anywhere}
+.mov .q small{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--ink-2);font-size:13px}
+.mov .m{font-weight:600;white-space:nowrap}
+.nota{color:var(--ink-2);font-size:14.5px}
+.pie{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-top:12px;border-top:1px solid var(--line)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+#f-copia{display:flex;flex-direction:column;gap:10px}
+#f-copia:empty{display:none}
+#f-copia .btn{min-height:48px}
+.hoja>.btn{align-self:stretch;min-height:48px}
+.carga{padding:40px 0 8px;text-align:center;color:var(--ink-2)}
+.extras{display:flex;flex-wrap:wrap;gap:8px}
+.vacio{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:32px 0}
+.t1{font:900 40px/.95 var(--f-display);text-transform:uppercase;text-wrap:balance}
+
+/* Pestañas: Obras y Empleados */
+.tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:2px solid var(--line)}
+.tabs a{display:flex;align-items:center;justify-content:center;min-height:46px;margin-bottom:-2px;border-bottom:4px solid transparent;font:800 21px/1 var(--f-display);text-transform:uppercase;letter-spacing:.05em;text-decoration:none;color:var(--ink-2)}
+.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
+
+/* Semana y asistencia de empleados */
+.sem-nav{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:8px}
+.ib{width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;border:1.5px solid var(--ink);background:none;cursor:pointer}
+.ib svg{width:22px;height:22px}
+.sem-t{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.sem-t small{font-size:13px;color:var(--ink-2)}
+.sem-t b{font:800 27px/1 var(--f-display);text-transform:uppercase;letter-spacing:.02em}
+.sem-hoy{align-self:center}
+.dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.dia{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:54px;padding:5px 0;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;font-variant-numeric:tabular-nums}
+.dia .l{font-size:12px;font-weight:600;line-height:1;color:var(--ink-2)}
+.dia .n{display:flex;align-items:center;justify-content:center;height:20px;font-size:17px;font-weight:500;line-height:1;color:var(--ink-2)}
+.dia .n svg{width:20px;height:20px}
+.dia .n small{font-size:11px;font-weight:700;letter-spacing:.02em}
+.dia.otra{background:none;border-style:dashed}
+.as-l{display:flex;flex-direction:column;gap:12px}
+.as-f{display:flex;flex-direction:column;gap:7px;padding-top:12px;border-top:1px solid var(--line)}
+.as-n{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px}
+.as-n b{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+.as-n>span{font-size:13.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.as-mas{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.as-mas .filtros{flex-wrap:wrap;overflow:visible;gap:8px}
+.as-mas .fch{display:inline-flex;align-items:center;gap:5px;height:40px;padding:0 14px 0 10px;font-weight:600}
+.as-mas .fch svg{width:16px;height:16px}
+.as-mas .fch[disabled]{opacity:.55;cursor:default}
+.sem-nav.ch .sem-t b{font-size:22px}
+#mano,#pagos{scroll-margin-top:64px}
+.dia.medio{background:var(--tape-track);border-color:var(--accent)}
+.dia.medio .n{color:var(--ink);font-weight:700}
+.dia.on{background:var(--accent);border-color:var(--accent)}
+.dia.on .l,.dia.on .n{color:var(--on-accent)}
+.dia.hoy{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.dia[disabled]{opacity:.55;cursor:default}
+.emp .duo>div{display:flex;flex-direction:column;justify-content:space-between;gap:2px}
+.emp .card-top{flex-wrap:nowrap}
+.emp .cerrar{flex:none;margin:-6px -8px -6px 0;color:var(--ink-2)}
+.et{font-size:14px;font-weight:600}
+#f-pagos{display:flex;flex-direction:column;gap:4px}
+#f-pagos:empty,.calc:empty,.campo small:empty{display:none}
+.pg{display:grid;grid-template-columns:3.7em minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.pg:first-child{border-top:0}
+.pg .f{color:var(--ink-2);font-size:14px}
+.pg .q{display:flex;flex-direction:column;min-width:0}
+.pg .q b{font-weight:600}
+.pg .q small{color:var(--ink-2);font-size:13px;overflow-wrap:anywhere}
+
+/* Botones */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:none;font-weight:600;cursor:pointer;text-decoration:none;text-align:center}
+.btn svg{width:20px;height:20px}
+.btn.pri{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px;flex:none}
+.btn.del{border-color:var(--bad);color:var(--bad)}
+.btn[disabled]{opacity:.55;cursor:default}
+
+/* Acciones al pie */
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px))}
+.dock-in{max-width:720px;margin:0 auto;display:flex;gap:8px}
+.dock-in .btn{flex:1;min-height:52px;font-size:17px}
+.dk{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px 6px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:13px;font-weight:600;cursor:pointer}
+.dk svg{width:22px;height:22px}
+
+/* Hoja para cargar datos */
+#sheet{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:var(--scrim)}
+.hoja{width:100%;max-width:560px;max-height:94%;overflow-y:auto;background:var(--surface);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px;animation:sube .18s ease-out}
+@keyframes sube{from{transform:translateY(20px)}to{transform:none}}
+@media (min-width:640px){#sheet{align-items:center}.hoja{border-radius:16px}}
+@media (prefers-reduced-motion: reduce){.hoja{animation:none}}
+.hoja-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hoja-h h2{font-size:26px}
+.cerrar{width:40px;height:40px;border-radius:10px;border:0;background:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.cerrar svg{width:22px;height:22px}
+.campo{display:flex;flex-direction:column;gap:5px;min-width:0}
+.campo>span,.seg legend{font-size:14px;font-weight:600}
+.campo em{font-style:normal;font-weight:400;color:var(--ink-2)}
+.campo small,.calc{font-size:13.5px;color:var(--ink-2)}
+.campo input,.campo select{width:100%;height:48px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);font-size:17px}
+.plata-in{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding-left:12px}
+.plata-in>b{color:var(--ink-2);font-weight:600;white-space:nowrap}
+.plata-in input{border:0;background:none;padding-left:8px;min-width:0}
+.plata-in:focus-within{outline:2.5px solid var(--focus);outline-offset:2px}
+.plata-in input:focus-visible{outline:none}
+.campo.gr .plata-in>b{font-size:22px}
+.campo.gr input{height:62px;font-size:30px;font-weight:700}
+.fila2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
+.rub-ed,.rub-l,.rub-c{display:flex;flex-direction:column;gap:12px}
+.rub-ed>.btn,.rub-c>.btn{align-self:flex-start}
+.rub-f{border:1.5px solid var(--line);border-radius:12px;padding:8px 12px 12px;margin:0;min-width:0}
+.rub-f legend{padding:0 6px;font-size:14px;font-weight:700}
+.seg{border:0;padding:0;margin:0;min-width:0}
+.seg legend{padding:0;margin-bottom:5px}
+.seg-ops{display:flex;gap:6px}
+.seg label{flex:1 1 0;min-width:0;position:relative}
+.seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.seg label span{display:flex;align-items:center;justify-content:center;min-height:46px;padding:2px 4px;border:1.5px solid var(--line);border-radius:10px;font-size:14.5px;font-weight:600;text-align:center;line-height:1.15}
+.seg input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg input:focus-visible+span{outline:2.5px solid var(--focus);outline-offset:2px}
+.pct-fila{display:flex;align-items:center;gap:10px}
+.pct-fila output{flex:1;text-align:center;font-weight:700;font-size:34px}
+.pct-fila .btn{min-width:56px}
+input[type=range]{width:100%;height:36px;accent-color:var(--accent)}
+.err{color:var(--bad);font-weight:600;font-size:14.5px}
+.hoja-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hoja-f .pri{flex:1 1 160px;min-height:52px;font-size:17px}
+.zona{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14.5px;font-weight:600}
+
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14.5px;font-weight:500;max-width:calc(100% - 32px);text-align:center}
+</style>
+</head>
+<body>
+<claude-header><div id="cab"></div><span id="estado" role="status" aria-live="polite"></span></claude-header>
+<main id="view"><p class="carga">Cargando tus obras…</p></main>
+<nav id="dock" aria-label="Acciones" hidden></nav>
+<div id="sheet" hidden></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- utilidades ---------- */
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const num = v => { const n = typeof v === 'number' ? v : parseFloat(v); return Number.isFinite(n) ? n : 0; };
+const r2 = n => Math.round(num(n) * 100) / 100;
+const fN = new Intl.NumberFormat('es-AR', {maximumFractionDigits: 2, useGrouping: 'always'});
+const SIMB = {ARS: '$', USD: 'US$'};
+const mon = o => (o && o.moneda === 'USD') ? 'USD' : 'ARS';
+
+function plata(n, m, signo){
+  n = r2(n);
+  const t = (SIMB[m] || '$') + '\u00a0' + fN.format(Math.abs(n));
+  if (signo && n) return (n < 0 ? '−' : '+') + '\u00a0' + t;
+  return (n < 0 ? '−\u00a0' : '') + t;
+}
+const cant = n => fN.format(r2(n));
+const pct = x => Math.round(num(x) * 100) + '\u00a0%';
+const hoy = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+function fechaCorta(f, completa){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f || '');
+  if (!m) return '—';
+  if (completa) return m[3] + '/' + m[2] + '/' + m[1];
+  return m[3] + '/' + m[2] + (+m[1] !== new Date().getFullYear() ? '/' + m[1].slice(2) : '');
+}
+const nid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+/* La semana va de lunes a domingo y se nombra por la fecha de su lunes. */
+const isoUTC = d => d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+const aUTC = f => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f || ''); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null; };
+function masDias(f, n){ const d = aUTC(f); if (!d) return f; d.setUTCDate(d.getUTCDate() + n); return isoUTC(d); }
+function lunesDe(f){ const d = aUTC(f) || aUTC(hoy()); return masDias(isoUTC(d), -((d.getUTCDay() + 6) % 7)); }
+const DIAS = [['L', 'Lunes'], ['M', 'Martes'], ['M', 'Miércoles'], ['J', 'Jueves'], ['V', 'Viernes'], ['S', 'Sábado'], ['D', 'Domingo']];
+function nombreSemana(sem){
+  const d = Math.round((aUTC(sem) - aUTC(lunesDe(hoy()))) / 6048e5);
+  return d === 0 ? 'Esta semana' : d === -1 ? 'La semana pasada' : d === 1 ? 'La semana que viene' : d < 0 ? 'Hace ' + (-d) + ' semanas' : 'Dentro de ' + d + ' semanas';
+}
+const rangoSemana = sem => fechaCorta(sem) + ' al ' + fechaCorta(masDias(sem, 6));
+const diasTxt = n => { n = num(n); const e = Math.floor(n), medio = n - e >= 0.5; return (e || !medio ? String(e) : '') + (medio ? '½' : ''); };
+const diasPal = n => diasTxt(n) + (n === 1 || n === 0.5 ? ' día' : ' días');
+
+/* Lee "1.250.000", "1.250.000,50" o "12,5" como número. */
+function leerNumero(s){
+  s = String(s == null ? '' : s).replace(/[^\d.,-]/g, '');
+  if (!s) return 0;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s) || (s.match(/\./g) || []).length > 1) s = s.replace(/\./g, '');
+  const n = parseFloat(s);
+  return Number.isFinite(n) ? n : 0;
+}
+const aCampo = n => { n = r2(n); return n ? fN.format(n) : ''; };
+
+/* Pone los puntos de miles mientras se escribe, sin mover el cursor. */
+function formatearPlata(el, e){
+  let v = el.value, pos = el.selectionStart == null ? v.length : el.selectionStart;
+  if (e && e.data === '.' && pos > 0) v = v.slice(0, pos - 1) + ',' + v.slice(pos);
+  const antes = v.slice(0, pos).replace(/[^\d,]/g, '').length;
+  const limpio = v.replace(/[^\d,]/g, '');
+  const i = limpio.indexOf(',');
+  let ent = i < 0 ? limpio : limpio.slice(0, i);
+  const dec = i < 0 ? null : limpio.slice(i + 1).replace(/,/g, '').slice(0, 2);
+  ent = ent.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const nuevo = ent + (dec !== null ? ',' + dec : '');
+  el.value = nuevo;
+  let k = 0, p = 0;
+  while (p < nuevo.length && k < antes) { if (/[\d,]/.test(nuevo[p])) k++; p++; }
+  try { el.setSelectionRange(p, p); } catch (_) {}
+}
+
+const TRAZOS = {
+  si: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  no: '<path d="M6 6l12 12M18 6L6 18"/>',
+  ojo: '<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.4v.2"/>',
+  nada: '<path d="M6 12h12"/>',
+  entrega: '<path d="M17 7L7 17M15 17H7V9"/>',
+  empleados: '<path d="M3.5 17h17M6 17a6 6 0 0 1 12 0M10 11.4V7.5h4v3.9"/>',
+  gasto: '<path d="M3 8h18v8H3zM3 12h18M9 8v4M15 12v4"/>',
+  retiro: '<path d="M7 17L17 7M9 7h8v8"/>',
+  mas: '<path d="M12 5v14M5 12h14"/>',
+  atras: '<path d="M14.5 6l-6 6 6 6"/>',
+  adelante: '<path d="M9.5 6l6 6-6 6"/>',
+  reloj: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  cerrar: '<path d="M6 6l12 12M18 6L6 18"/>',
+  ops: '<path d="M12 5v.01M12 12v.01M12 19v.01"/>'
+};
+const ico = n => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + TRAZOS[n] + '</svg>';
+
+/* ---------- estado ---------- */
+const S = {
+  db: null, modo: 'cargando', lento: false, obras: new Map(), obrasFirmes: false,
+  abierta: null, movs: [], avs: [], movsVistos: false, movsFirmes: false, avsFirmes: false, bajas: [],
+  semObra: null,   // semana que se ve en la mano de obra de la obra abierta: null = esta semana
+  emps: new Map(), empVistos: false, empFirmes: false, sems: new Map(), semVistas: false, semFirmes: false, lentoEmp: false,
+  filtro: 'activas', movFiltro: 'todos', pend: 0, guardado: 0, descargas: null
+};
+let hoja = null;       // la hoja abierta: {tipo, id, obraId, ...}
+let abridor = null;    // botón que abrió la hoja, para devolverle el foco
+
+/* ---------- cuentas ---------- */
+const claveAv = a => (a.fecha || '') + '|' + String(num(a.creado)).padStart(15, '0');
+
+/* Rubros de una obra que se cobra por metro: cada uno con su unidad, su precio y, si se sabe, la cantidad total. */
+function rubrosDe(o){
+  if (!o || o.modo !== 'm') return [];
+  if (Array.isArray(o.rubros) && o.rubros.length) return o.rubros.map(r => ({id: String(r.id || ''), nombre: String(r.nombre || ''), unidad: r.unidad || 'm²', precio: num(r.precio), total: num(r.total)}));
+  return [{id: '', nombre: '', unidad: o.unidad || 'm²', precio: num(o.precioMetro), total: num(o.metrosTotales)}];
+}
+/* Metros hechos de cada rubro. Lo que no dice de qué rubro es va al primero. */
+function metrosPorRubro(avs, rub){
+  const m = {}, ids = new Set(rub.map(r => r.id));
+  rub.forEach(r => { m[r.id] = 0; });
+  if (!rub.length) return m;
+  for (const a of avs) if (typeof a.metros === 'number') { const id = ids.has(String(a.rubro || '')) ? String(a.rubro || '') : rub[0].id; m[id] += a.metros; }
+  return m;
+}
+
+function totales(movs, avs, o){
+  const t = {cobrado: 0, emp: 0, mat: 0, otros: 0, retiros: 0, metros: 0, hecho: 0, pct: 0, n: movs.length};
+  for (const m of movs) {
+    const x = num(m.monto);
+    if (m.tipo === 'entrega') t.cobrado += x;
+    else if (m.tipo === 'retiro') t.retiros += x;
+    else if (m.categoria === 'empleados') t.emp += x;
+    else t.otros += x;
+  }
+  const rub = rubrosDe(o);
+  if (rub.length) { const pm = metrosPorRubro(avs, rub); for (const r of rub) { t.metros += pm[r.id]; t.hecho += pm[r.id] * r.precio; } }
+  for (const a of avs) if (typeof a.metros === 'number' && a.pagado) t.cobrado += num(a.cobro);
+  let ult = null;
+  for (const a of avs) if (typeof a.pct === 'number' && (!ult || claveAv(a) > claveAv(ult))) ult = a;
+  t.pct = ult ? Math.max(0, Math.min(100, num(ult.pct))) : 0;
+  for (const k in t) t[k] = r2(t[k]);
+  return t;
+}
+const CLAVES_TOT = ['cobrado', 'emp', 'mat', 'otros', 'retiros', 'metros', 'hecho', 'pct', 'n'];
+const mismosTot = (a, b) => !!b && CLAVES_TOT.every(k => r2(a[k]) === r2(b[k]));
+
+/* Todo lo que se muestra de una obra sale de acá. */
+function cuenta(o, t){
+  t = t || o.tot || {};
+  const cobrado = num(t.cobrado), emp = num(t.emp), mat = 0, otros = num(t.otros) + num(t.mat), retiros = num(t.retiros);
+  const gastos = emp + mat + otros;
+  const ganancia = cobrado - gastos;          // lo que entró menos lo que se gastó
+  const caja = ganancia - retiros;            // lo que queda después de tus retiros
+  const porM = o.modo === 'm', rub = rubrosDe(o), metros = num(t.metros);
+  let presupuesto, avance, hecho, sabeTotal, sabeHecho;   // hecho = valor del trabajo ya hecho
+  if (porM) {
+    presupuesto = rub.reduce((s, r) => s + r.total * r.precio, 0);
+    sabeTotal = presupuesto > 0 && rub.every(r => r.total > 0);   // sin la cantidad total de cada rubro no hay presupuesto ni porcentaje
+    sabeHecho = rub.some(r => r.precio > 0);
+    hecho = t.hecho != null ? num(t.hecho) : metros * rub[0].precio;
+    avance = sabeTotal ? Math.max(0, Math.min(1, hecho / presupuesto)) : 0;
+    if (!sabeTotal) presupuesto = 0;
+  } else {
+    presupuesto = num(o.presupuesto); sabeTotal = sabeHecho = presupuesto > 0;
+    avance = Math.max(0, Math.min(1, num(t.pct) / 100)); hecho = avance * presupuesto;
+  }
+  const unidad = porM && rub.every(r => r.unidad === rub[0].unidad) ? rub[0].unidad : '';
+  const precioM = !porM ? null : rub.every(r => r.precio === rub[0].precio) ? rub[0].precio : (unidad && metros > 0 ? hecho / metros : null);
+  const adelanto = sabeHecho ? Math.max(0, cobrado - hecho) : 0;  // el cliente pagó de más respecto del avance
+  const deuda = sabeHecho ? Math.max(0, hecho - cobrado) : 0;     // trabajo hecho que todavía no pagó
+  const tranquilo = Math.max(0, caja - adelanto);  // ganancia del trabajo hecho que todavía no retiraste
+  const hayMov = num(t.n) > 0 || cobrado > 0 || gastos > 0 || retiros > 0;
+  let veredicto = 'si';
+  if (!hayMov) veredicto = 'nada';
+  else if (caja <= 0.004) veredicto = 'no';
+  else if (adelanto > 0.5) veredicto = 'ojo';
+  return {cobrado, emp, mat, otros, retiros, gastos, ganancia, caja, porM, rub, metros, unidad, precioM, presupuesto, sabeTotal, sabeHecho, avance,
+    hecho, adelanto, deuda, tranquilo, veredicto, faltaCobrar: presupuesto - cobrado,
+    costoM: porM && unidad && metros > 0 ? gastos / metros : null};
+}
+
+function textoChip(c){
+  if (c.veredicto === 'si') return 'Podés retirar';
+  if (c.veredicto === 'no') return 'No retirar';
+  if (c.veredicto === 'ojo') return c.tranquilo > 0.5 ? 'Retirar con cuidado' : 'Mejor no retirar';
+  return 'Sin movimientos';
+}
+
+/* ---------- empleados y semanas ---------- */
+/* Cada semana es un documento: qué días vino cada empleado, el jornal de esa semana y los pagos que se le hicieron. */
+const esObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+function mezclar(a, b){
+  const r = Object.assign({}, a);
+  for (const k in b) r[k] = esObj(b[k]) && esObj(r[k]) ? mezclar(r[k], b[k]) : b[k];
+  return r;
+}
+const semVacia = id => ({desde: id, dias: {}, jornal: {}, pagos: {}});
+
+/* Los toques se ven al instante y se guardan juntos: una sola escritura por vez en cada semana. */
+const colaSem = new Map(), semCreadas = new Set();
+function semana(id){
+  let s = S.sems.get(id) || semVacia(id);
+  const c = colaSem.get(id);
+  if (c && c.vuelo) s = mezclar(s, c.vuelo);
+  if (c && c.espera) s = mezclar(s, c.espera);
+  return s;
+}
+const idsSemanas = () => [...new Set([...S.sems.keys(), ...colaSem.keys()])];
+function cambiarSemana(id, parche, ya){
+  let c = colaSem.get(id);
+  if (!c) colaSem.set(id, c = {espera: null, avisos: [], vuelo: null, t: null});
+  c.espera = mezclar(c.espera || {}, parche);
+  const p = new Promise((ok, ko) => c.avisos.push([ok, ko]));
+  clearTimeout(c.t);
+  if (ya) enviarSemana(id); else c.t = setTimeout(() => enviarSemana(id), 450);
+  render();
+  return p;
+}
+function enviarSemana(id){
+  const c = colaSem.get(id);
+  if (!c || c.vuelo || !c.espera || !S.db) return;
+  clearTimeout(c.t);
+  if (!S.semFirmes) { c.t = setTimeout(() => enviarSemana(id), 1000); return; }   // sin saber qué semanas ya existen no se crea ninguna
+  const parche = c.espera, avisos = c.avisos, ref = S.db.doc('semanas/' + id);
+  const existe = S.sems.has(id) || semCreadas.has(id);
+  c.espera = null; c.avisos = []; c.vuelo = parche;
+  escribir(() => existe ? ref.update(parche) : ref.set(mezclar(semVacia(id), parche))).then(
+    () => { semCreadas.add(id); c.vuelo = null; avisos.forEach(a => a[0]()); },
+    e => { c.vuelo = null; avisos.forEach(a => a[1](e)); }
+  ).then(() => { render(); if (c.espera) enviarSemana(id); });
+}
+
+function pagosDe(s){
+  const r = [], p = esObj(s.pagos) ? s.pagos : {};
+  for (const id in p) {
+    const x = p[id];
+    if (esObj(x) && !x.borrado && num(x.monto) > 0) r.push({id, emp: String(x.emp || ''), monto: num(x.monto), fecha: String(x.fecha || ''), creado: num(x.creado)});
+  }
+  return r.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.creado - b.creado);
+}
+const tieneDias = d => esObj(d) && Object.keys(d).some(k => num(d[k]) > 0);
+
+const valorDia = x => { x = num(x); return x >= 1 ? 1 : x >= 0.5 ? 0.5 : 0; };
+
+/* Lo de un empleado en una semana: días y en qué obra fue cada uno, jornal, lo que ganó, lo que ya se le pagó y lo que falta. */
+function cuentaEmp(s, e){
+  const d = esObj(s.dias) && esObj(s.dias[e.id]) ? s.dias[e.id] : {}, w = esObj(s.donde) && esObj(s.donde[e.id]) ? s.donde[e.id] : {}, v = [], ob = [];
+  let dias = 0;
+  for (let i = 0; i < 7; i++) { const y = valorDia(d['d' + i]), o = y ? String(w['d' + i] || '') : ''; v.push(y); ob.push(S.obras.has(o) && mon(S.obras.get(o)) === 'ARS' ? o : ''); dias += y; }
+  const j = esObj(s.jornal) ? s.jornal[e.id] : null, jornal = j == null ? num(e.jornal) : num(j);
+  const pagos = pagosDe(s).filter(p => p.emp === e.id), pagado = r2(pagos.reduce((a, p) => a + p.monto, 0));
+  const ganado = r2(dias * jornal);
+  return {v, ob, dias, jornal, ganado, pagado, saldo: r2(ganado - pagado), pagos};
+}
+/* En una semana figuran los del equipo y los que ya no están pero trabajaron o cobraron en ella. */
+function empleadosDe(s){
+  const con = new Set(pagosDe(s).map(p => p.emp));
+  if (esObj(s.dias)) for (const id in s.dias) if (tieneDias(s.dias[id])) con.add(id);
+  return [...S.emps.values()].filter(e => !e.baja || con.has(e.id)).sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
+}
+const tieneHistoria = id => idsSemanas().some(k => { const s = semana(k); return (esObj(s.dias) && tieneDias(s.dias[id])) || pagosDe(s).some(p => p.emp === id); });
+
+/* El costo de empleados de una obra son los días trabajados ahí por el jornal de cada semana, se hayan pagado o no. */
+let memoTrabajo = null, memoCod = null;
+function trabajoPorObra(){
+  if (memoTrabajo) return memoTrabajo;
+  const m = new Map();
+  for (const k of idsSemanas()) {
+    const s = semana(k);
+    if (!esObj(s.dias) || !esObj(s.donde)) continue;
+    for (const id in s.dias) {
+      const e = S.emps.get(id), d = s.dias[id], w = s.donde[id];
+      if (!esObj(d) || !esObj(w)) continue;   // aunque el empleado ya no esté, lo que trabajó se sigue contando
+      const j = esObj(s.jornal) && s.jornal[id] != null ? num(s.jornal[id]) : e ? num(e.jornal) : 0;
+      for (let i = 0; i < 7; i++) {
+        const v = valorDia(d['d' + i]), ob = String(w['d' + i] || '');
+        if (!v || !ob) continue;
+        let x = m.get(ob);
+        if (!x) m.set(ob, x = {dias: 0, costo: 0, emps: new Map(), sems: new Map()});
+        x.dias += v; x.costo += v * j;
+        const pe = x.emps.get(id) || {dias: 0, costo: 0}; pe.dias += v; pe.costo += v * j; x.emps.set(id, pe);
+        const ps = x.sems.get(k) || {dias: 0, costo: 0, ult: 0, emps: new Set()}; ps.dias += v; ps.costo += v * j; ps.ult = Math.max(ps.ult, i); ps.emps.add(id); x.sems.set(k, ps);
+      }
+    }
+  }
+  return memoTrabajo = m;
+}
+const trabajoObra = o => (mon(o) === 'ARS' && trabajoPorObra().get(o.id)) || null;   // los jornales están en pesos
+function conTrabajo(t, o){
+  const w = trabajoObra(o);
+  if (!w || !(w.costo > 0)) return t || {};
+  const r = Object.assign({}, t);
+  r.emp = r2(num(r.emp) + w.costo);
+  return r;
+}
+/* Para la lista de movimientos de la obra: una fila de jornales por semana y una entrega por cada carga de metros ya cobrada. */
+function jornalesObra(o){
+  const w = trabajoObra(o);
+  return !w ? [] : [...w.sems.entries()].filter(x => x[1].costo > 0).map(x => ({id: 'jor-' + x[0], jornales: true, semana: x[0], tipo: 'gasto', categoria: 'empleados',
+    monto: r2(x[1].costo), fecha: masDias(x[0], x[1].ult), concepto: 'Jornales · semana del ' + fechaCorta(x[0]), dias: x[1].dias, creado: 0}));
+}
+function cobrosMetros(avs, o){
+  const rub = rubrosDe(o), porId = {};
+  rub.forEach(r => { porId[r.id] = r; });
+  return avs.filter(a => typeof a.metros === 'number' && a.pagado && num(a.cobro) > 0).map(a => {
+    const r = porId[String(a.rubro || '')] || rub[0];
+    return {id: 'cobro-' + a.id, avance: a.id, tipo: 'entrega', categoria: '', monto: num(a.cobro), fecha: a.fecha,
+      concepto: 'Cobro de ' + cant(a.metros) + ' ' + (r ? r.unidad : (o.unidad || 'm²')) + (r && r.nombre ? ' · ' + r.nombre : ''), creado: num(a.creado)};
+  });
+}
+
+/* Código corto de cada obra, para ver en cada día dónde se trabajó. */
+function codigos(){
+  if (memoCod) return memoCod;
+  const m = new Map(), usados = new Set();
+  const lista = [...S.obras.values()].sort((a, b) => num(a.creado) - num(b.creado) || String(a.id).localeCompare(String(b.id)));
+  for (const o of lista) {
+    const base = String(o.nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^\s*obra\s+/i, '').replace(/[^A-Za-z0-9]/g, '').toUpperCase() || 'OBRA';
+    let c = base.slice(0, 3), n = 2;
+    while (usados.has(c)) c = base.slice(0, 2) + (n++);
+    usados.add(c); m.set(o.id, c);
+  }
+  return memoCod = m;
+}
+/* Las obras donde se cargan jornales: las activas en pesos y las que tienen días en esa semana. */
+function obrasDeSemana(s){
+  const con = new Set();
+  for (const e of S.emps.values()) { const c = cuentaEmp(s, e); c.v.forEach((v, i) => { if (v) con.add(c.ob[i]); }); }
+  const lista = [...S.obras.values()].filter(o => mon(o) === 'ARS' && (o.estado !== 'terminada' || con.has(o.id)))
+    .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
+  return {lista, sinObra: con.has('')};
+}
+/* Quiénes figuran en una obra en una semana: los que tienen días ahí, los que se sumaron a mano
+   y los que trabajaron ahí la última semana anterior con trabajo. El resto queda para sumar con un toque. */
+const abiertas = new Set();   // filas sumadas a mano: semana|obra|empleado
+function equipoObra(sem, obraId, s, todos){
+  const con = new Set();
+  for (const e of S.emps.values()) { const c = cuentaEmp(s, e); if (c.v.some((v, i) => v && c.ob[i] === obraId)) con.add(e.id); }
+  let antes = null;
+  // se propone el equipo de la última semana trabajada, salvo que la obra ya esté al 100 % o haga más de dos semanas que no va nadie
+  const w = obraId ? trabajoPorObra().get(obraId) : null, o = obraId ? S.obras.get(obraId) : null;
+  const hecha = !!o && o.modo !== 'm' && num((o.tot || {}).pct) >= 100;
+  if (w && !hecha) { let ult = ''; for (const k of w.sems.keys()) if (k < sem && k > ult) ult = k; if (ult && ult >= masDias(sem, -14)) antes = w.sems.get(ult).emps; }
+  const lista = [...S.emps.values()].sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
+  const filas = lista.filter(e => con.has(e.id) || (!e.baja && (todos || abiertas.has(sem + '|' + obraId + '|' + e.id) || (antes && antes.has(e.id)))));
+  const puestos = new Set(filas.map(e => e.id));
+  return {filas, resto: lista.filter(e => !e.baja && !puestos.has(e.id))};
+}
+
+/* ---------- piezas ---------- */
+function cinta(av, grande){
+  const p = Math.max(0, Math.min(100, Math.round(num(av) * 1000) / 10));
+  return '<div class="tape' + (grande ? ' big' : '') + '" style="--p:' + p + '%" role="img" aria-label="Avance ' + Math.round(p) + ' por ciento"><i class="f"></i><i class="t"></i><i class="t on"></i></div>';
+}
+
+function barra(c, m){
+  const partes = [['emp', 'Empleados', c.emp], ['mat', 'Otros gastos', c.mat + c.otros], ['ret', 'Retiraste', c.retiros], ['caja', 'En caja', Math.max(0, c.caja)]].filter(p => p[2] > 0.004);
+  if (!partes.length) return '';
+  const total = partes.reduce((s, p) => s + p[2], 0);
+  const desc = partes.map(p => p[1] + ' ' + pct(p[2] / total)).join(', ');
+  return '<div class="seg-bar" role="img" aria-label="A dónde fue la plata: ' + esc(desc) + '">' +
+    partes.map(p => '<span class="s-' + p[0] + '" style="flex-grow:' + (p[2] / total * 1000).toFixed(1) + '" title="' + esc(p[1] + ': ' + plata(p[2], m) + ' (' + pct(p[2] / total) + ')') + '"></span>').join('') + '</div>';
+}
+
+function avisoEjemplo(){
+  return '<div class="aviso"><p><b>Números de ejemplo.</b> Cargué tus obras con datos inventados para que veas cómo funciona.</p>' +
+    '<button class="btn sm" data-a="vaciar-ejemplos" data-k="vaciar-ejemplos">Borrar los ejemplos</button></div>';
+}
+
+function pizarra(obras, m, varias){
+  const s = {emp: 0, mat: 0, otros: 0, retiros: 0, cobrado: 0};
+  for (const o of obras) { const t = conTrabajo(o.tot, o); for (const k in s) s[k] += num(t[k]); }
+  const gastos = s.emp + s.mat + s.otros, ganancia = s.cobrado - gastos, caja = ganancia - s.retiros;
+  const act = obras.filter(o => o.estado !== 'terminada').length;
+  return '<section class="board" aria-label="Caja de todas las obras">' +
+    '<div class="board-top"><span>Todas las obras' + (varias ? (m === 'USD' ? ' en dólares' : ' en pesos') : '') + '</span><span>' + act + (act === 1 ? ' activa' : ' activas') + '</span></div>' +
+    '<div><p class="lab"><i class="sw s-caja"></i>En caja</p><p class="hero">' + plata(caja, m) + '</p></div>' +
+    '<p class="board-in"><span>Entregas de clientes</span><b>' + plata(s.cobrado, m) + '</b></p>' +
+    barra({emp: s.emp, mat: s.mat, otros: s.otros, retiros: s.retiros, caja: caja}, m) +
+    '<dl class="cifras">' +
+      '<div><dt><i class="sw s-emp"></i>Empleados</dt><dd>' + plata(s.emp, m) + '</dd></div>' +
+      '<div><dt><i class="sw s-mat"></i>Otros gastos</dt><dd>' + plata(s.mat + s.otros, m) + '</dd></div>' +
+      '<div><dt><i class="sw s-ret"></i>Retiraste</dt><dd>' + plata(s.retiros, m) + '</dd></div>' +
+      '<div><dt>Ganancia</dt><dd>' + plata(ganancia, m) + '</dd></div>' +
+    '</dl></section>';
+}
+
+function tarjeta(o){
+  const c = cuenta(o, conTrabajo(o.tot, o)), m = mon(o);
+  const sub = [o.cliente, o.detalle].filter(Boolean).map(esc).join(' · ');
+  let linea;
+  if (c.porM) {
+    const r0 = c.rub[0];
+    if (!c.sabeHecho) linea = 'Sin precios cargados';
+    else if (c.rub.length === 1) linea = '<b>' + cant(c.metros) + '</b>' + (r0.total > 0 ? ' de ' + cant(r0.total) : '') + ' ' + esc(r0.unidad) + (r0.total > 0 ? '' : ' hechos') + ' · ' + plata(r0.precio, m) + ' el ' + esc(r0.unidad);
+    else linea = c.rub.length + ' rubros' + (c.unidad ? ' · <b>' + cant(c.metros) + '</b> ' + esc(c.unidad) + ' hechos' : '') + (c.hecho > 0 ? ' · trabajo hecho <b>' + plata(c.hecho, m) + '</b>' : '');
+  } else linea = c.presupuesto > 0 ? 'Presupuesto <b>' + plata(c.presupuesto, m) + '</b>' : 'Sin presupuesto cargado';
+  if (c.cobrado > 0) linea += ' · entregó <b>' + plata(c.cobrado, m) + '</b>';
+  return '<div class="card-w"><a class="card" href="#obra-' + esc(o.id) + '" data-k="card-' + esc(o.id) + '">' +
+    '<div class="card-top"><h3>' + esc(o.nombre || 'Obra sin nombre') + '</h3><span class="chip v-' + c.veredicto + '">' + ico(c.veredicto) + textoChip(c) + '</span></div>' +
+    ((sub || o.ejemplo) ? '<p class="sub">' + sub + (o.ejemplo ? (sub ? ' ' : '') + '<span class="tag">ejemplo</span>' : '') + '</p>' : '') +
+    (c.porM && !c.sabeTotal ? '' : '<div class="av">' + cinta(c.avance) + '<b>' + pct(c.avance) + '</b></div>') +
+    '<p class="linea">' + linea + '</p>' +
+    '<dl class="duo"><div><dt>En caja</dt><dd>' + plata(c.caja, m) + '</dd></div><div><dt>Ganancia</dt><dd>' + plata(c.ganancia, m) + '</dd></div></dl>' +
+  '</a><button type="button" class="cerrar card-ops" data-a="menu-obra" data-id="' + esc(o.id) + '" data-k="ops-' + esc(o.id) + '" aria-label="Más opciones de ' + esc(o.nombre || 'la obra') + '">' + ico('ops') + '</button></div>';
+}
+
+function bloqueVeredicto(c, m){
+  let palabra, monto = '', texto;
+  if (c.veredicto === 'nada') { palabra = 'Sin plata cargada'; texto = 'Anotá la primera entrega del cliente con el botón de abajo y acá vas a ver si podés retirar.'; }
+  else if (c.veredicto === 'no') {
+    palabra = 'No';
+    texto = c.caja < -0.004 ? 'Entre jornales, gastos y retiros hay ' + plata(-c.caja, m) + ' más de lo que entró. Hace falta otra entrega del cliente para cubrirlo.' : 'La caja de esta obra está en cero.';
+  } else if (c.veredicto === 'ojo') {
+    if (c.tranquilo > 0.5) {
+      palabra = 'Con cuidado'; monto = 'hasta ' + plata(c.tranquilo, m);
+      texto = 'En caja hay ' + plata(c.caja, m) + ', pero ' + plata(c.caja - c.tranquilo, m) + ' son adelanto del cliente por trabajo que todavía falta hacer.';
+    } else {
+      palabra = 'Mejor no';
+      texto = 'En caja hay ' + plata(c.caja, m) + ', pero es todo adelanto del cliente: ese trabajo todavía falta hacerlo y pagarlo.';
+    }
+  } else { palabra = 'Sí'; monto = 'hasta ' + plata(c.caja, m); texto = 'Es lo que queda en caja después de descontar los jornales trabajados, los gastos y lo que ya retiraste.'; }
+  return '<section class="veredicto v-' + c.veredicto + '"><p class="q">¿Puedo retirar plata?</p>' +
+    '<p class="w">' + ico(c.veredicto) + palabra + '</p>' + (monto ? '<p class="monto">' + monto + '</p>' : '') + '<p class="x">' + texto + '</p></section>';
+}
+
+function fila(etq, valor, o){
+  o = o || {};
+  return '<div class="fila' + (o.total ? ' total' : '') + '"><span>' + (o.sw ? '<i class="sw s-' + o.sw + '"></i>' : '') + etq + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</span><b>' + valor + '</b></div>';
+}
+
+const etiquetaMov = m => m.tipo === 'entrega' ? 'Entrega' : m.tipo === 'retiro' ? 'Retiro' : m.categoria === 'empleados' ? 'Empleados' : 'Gasto';
+const swMov = m => m.tipo === 'entrega' ? 'ent' : m.tipo === 'retiro' ? 'ret' : m.categoria === 'empleados' ? 'emp' : 'mat';
+const claseMov = m => m.tipo === 'entrega' ? 'entrega' : m.tipo === 'retiro' ? 'retiro' : m.categoria === 'empleados' ? 'empleados' : 'gasto';
+const ordenMov = (a, b) => (b.fecha || '').localeCompare(a.fecha || '') || num(b.creado) - num(a.creado);
+
+/* ---------- vistas ---------- */
+function vistaInicio(){
+  if (S.modo === 'sin-db') return '<section class="vacio"><h1 class="t1">No se pueden abrir las obras</h1><p>Para ver y cargar tus obras, abrí esta página con tu cuenta de Claude.</p></section>';
+  if (S.modo === 'cargando') return '<p class="carga">Cargando tus obras…</p>' + (S.lento ? '<p class="nota">Todavía no llegan los datos. Sigo intentando; revisá la conexión.</p>' : '');
+  const todas = [...S.obras.values()].sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
+  if (!todas.length) return pestanas('inicio') + '<section class="vacio"><h1 class="t1">Todavía no hay obras</h1><p>Cargá la primera con su presupuesto y lo que te entregó el cliente.' +
+    (APARTE ? ' Si ya las tenías cargadas en otro lado, traelas con una copia de seguridad.' : '') + '</p></section>' + pieInicio();
+  const act = todas.filter(o => o.estado !== 'terminada'), ter = todas.filter(o => o.estado === 'terminada');
+  const verTer = ter.length > 0 && (S.filtro === 'terminadas' || !act.length);
+  const lista = verTer ? ter : act;
+  const porMon = {};
+  for (const o of todas) { const m = mon(o); (porMon[m] = porMon[m] || []).push(o); }
+  const mons = Object.keys(porMon).sort();
+  let h = pestanas('inicio') + mons.map(m => pizarra(porMon[m], m, mons.length > 1)).join('');
+  if (S.lento && !S.obrasFirmes) h += '<p class="nota">Sin conexión con los datos: lo que ves puede estar desactualizado.</p>';
+  if (todas.some(o => o.ejemplo)) h += avisoEjemplo();
+  h += '<div class="sec-h"><h2>Obras</h2>';
+  if (ter.length && act.length) h += '<div class="filtros">' +
+    '<button class="fch" data-a="filtro" data-v="activas" data-k="f-act" aria-pressed="' + !verTer + '">Activas ' + act.length + '</button>' +
+    '<button class="fch" data-a="filtro" data-v="terminadas" data-k="f-ter" aria-pressed="' + verTer + '">Terminadas ' + ter.length + '</button></div>';
+  else if (verTer) h += '<span class="nota">Terminadas</span>';
+  h += '</div><div class="cards">' + lista.map(tarjeta).join('') + '</div>';
+  return h + pieInicio();
+}
+/* Al pie del inicio: la copia de seguridad y, en la app aparte de Claude, la cuenta. */
+const APARTE = window.CAJA_APARTE || null;
+function pieInicio(){
+  if (!APARTE && !S.descargas) return '';
+  return '<div class="pie"><button class="btn sm" data-a="copia" data-k="copia">' + (APARTE ? 'Cuenta y copia de seguridad' : 'Copia de seguridad') + '</button></div>';
+}
+
+function vistaObra(id){
+  if (S.modo !== 'listo') return vistaInicio();
+  const o = S.obras.get(id);
+  if (!o) return '<section class="vacio"><h1 class="t1">No encontré esa obra</h1><p>Puede que la hayan borrado.</p><a class="btn" href="#obras">Volver a las obras</a></section>';
+  const vivos = (S.movsFirmes && S.avsFirmes) || S.movs.length > 0 || S.avs.length > 0;
+  const extra = jornalesObra(o), cobros = cobrosMetros(S.avs, o), w = trabajoObra(o);
+  const t = conTrabajo(vivos ? totales(S.movs, S.avs, o) : (o.tot || {}), o);
+  const c = cuenta(o, t), m = mon(o);
+  const sub = [o.cliente, o.detalle, o.estado === 'terminada' ? 'Terminada' : ''].filter(Boolean).map(esc).join(' · ');
+  let h = '<section class="obra-h"><div class="obra-t"><h1>' + esc(o.nombre || 'Obra sin nombre') + '</h1>' +
+    '<button class="btn sm" data-a="editar-obra" data-k="editar-obra">Editar</button></div>' + (sub ? '<p class="sub">' + sub + '</p>' : '') + '</section>';
+  if (o.ejemplo) h += avisoEjemplo();
+  h += bloqueVeredicto(c, m);
+
+  /* Avance */
+  h += '<section class="panel"><div class="panel-h"><h2>' + (c.porM ? 'Metros hechos' : 'Avance') + '</h2>' +
+    '<button class="btn sm" data-a="nuevo-avance" data-k="nuevo-avance">' + (c.porM ? 'Cargar metros' : 'Actualizar avance') + '</button></div>';
+  if (!c.porM || c.sabeTotal) h += '<div class="av">' + cinta(c.avance, true) + '<b>' + pct(c.avance) + '</b></div>';
+  if (c.porM && c.sabeHecho) {
+    const pm = metrosPorRubro(S.avs, c.rub);
+    h += '<div class="rubros">' + c.rub.map(r => {
+      const x = pm[r.id] || 0, un = esc(r.unidad);
+      return '<button class="rubro" data-a="nuevo-avance" data-rubro="' + esc(r.id) + '" data-k="rub-' + esc(r.id) + '">' +
+        '<span class="rn">' + esc(r.nombre || (c.rub.length > 1 ? 'Rubro sin nombre' : 'Total de la obra')) + '</span>' +
+        (r.total > 0 ? cinta(x / r.total) : '') +
+        '<span class="rd"><b>' + cant(x) + '</b>' + (r.total > 0 ? ' de ' + cant(r.total) : '') + ' ' + un + ' · ' + plata(r.precio, m) + ' el ' + un + '</span>' +
+        '<span class="rv">' + plata(x * r.precio, m) + '</span></button>';
+    }).join('') + '</div>';
+    if (c.unidad) {
+      const un = esc(c.unidad);
+      h += '<dl class="trio"><div><dt>Cobrás por ' + un + '</dt><dd>' + (c.precioM == null ? '—' : plata(Math.round(c.precioM), m)) + '</dd></div>' +
+        '<div><dt>Te cuesta por ' + un + '</dt><dd>' + (c.costoM == null ? '—' : plata(Math.round(c.costoM), m)) + '</dd></div>' +
+        '<div><dt>Te queda por ' + un + '</dt><dd>' + (c.costoM == null || c.precioM == null ? '—' : plata(Math.round(c.precioM - c.costoM), m)) + '</dd></div></dl>';
+    }
+  }
+  if (c.sabeHecho) {
+    h += '<p class="linea">Trabajo hecho: <b>' + plata(c.hecho, m) + '</b>' + (c.sabeTotal ? ' de ' + plata(c.presupuesto, m) : '') + '.';
+    if (c.adelanto > 0.5) h += ' El cliente adelantó <b>' + plata(c.adelanto, m) + '</b> más que eso.';
+    else if (c.deuda > 0.5) h += ' El cliente te debe <b>' + plata(c.deuda, m) + '</b> por trabajo ya hecho.' +
+      (c.porM && S.avs.some(a => typeof a.metros === 'number' && a.metros > 0 && !a.pagado) ? ' Cuando te pague, tocá esa carga en el historial de abajo y marcá que ya la cobraste.' : '');
+    else if (c.cobrado > 0) h += ' Las entregas van parejas con el avance.';
+    h += '</p>';
+  }
+  if (!c.sabeTotal) h += '<p class="nota">' + (!c.porM ? 'Falta cargar el presupuesto. Tocá Editar.' : c.sabeHecho ? 'Para ver el avance en porcentaje y el presupuesto, cargá la cantidad total de cada rubro en Editar.' : 'Falta cargar qué cobrás por metro. Tocá Editar.') + '</p>';
+  h += '</section>';
+
+  /* Mano de obra: quiénes trabajaron acá cada semana y cuánto costó */
+  if (m === 'ARS') {
+    const sem = S.semObra || lunesDe(hoy());
+    h += '<section class="panel" id="mano"><div class="panel-h"><h2>Mano de obra</h2></div>';
+    if (!S.empVistos || !S.semVistas) h += '<p class="nota">Cargando empleados…</p>';
+    else if (![...S.emps.values()].some(e => !e.baja) && !(w && w.dias > 0)) h += '<p class="nota">Todavía no cargaste empleados. Cargalos con lo que gana cada uno por día y después marcás acá quién trabajó en esta obra.</p><a class="btn" href="#empleados" data-k="ir-emp">Cargar empleados</a>';
+    else {
+      const a = asistenciaObra(sem, o.id, semana(sem), S.empFirmes && S.semFirmes, codigos());
+      h += '<div class="sem-nav ch"><button class="ib" data-a="sem-obra" data-v="' + masDias(sem, -7) + '" data-k="so-ant" aria-label="Semana anterior">' + ico('atras') + '</button>' +
+        '<p class="sem-t"><small>' + nombreSemana(sem) + '</small><b>' + rangoSemana(sem) + '</b></p>' +
+        '<button class="ib" data-a="sem-obra" data-v="' + masDias(sem, 7) + '" data-k="so-sig" aria-label="Semana siguiente">' + ico('adelante') + '</button></div>' +
+        '<p class="nota">Tocá los días que trabajó acá cada uno. Un toque es día entero, dos es medio día y tres lo borra.</p>' +
+        '<div class="as-l">' + a.html + '</div>' +
+        '<p class="linea">' + (a.dias ? 'Semana del ' + fechaCorta(sem) + ': <b>' + diasPal(a.dias) + '</b> · <b>' + plata(a.costo, m) + '</b> en jornales.' : 'En la semana del ' + fechaCorta(sem) + ' no hay días cargados acá.') + '</p>';
+      if (w && w.dias > 0) {
+        h += '<p class="et">Desde que empezó la obra</p><dl class="trio"><div><dt>Días trabajados</dt><dd>' + diasTxt(w.dias) + '</dd></div><div><dt>Costo en jornales</dt><dd>' + plata(w.costo, m) + '</dd></div></dl>' +
+          '<div class="cuenta">' + [...w.emps.entries()].map(x => [S.emps.get(x[0]), x[1]]).sort((a, b) => b[1].costo - a[1].costo).map(x =>
+            fila(esc(x[0] ? x[0].nombre || 'Sin nombre' : 'Empleado borrado'), plata(x[1].costo, m), {sub: diasPal(x[1].dias) + (!x[0] || x[0].baja ? ' · ya no está en el equipo' : '')})).join('') + '</div>';
+      }
+    }
+    h += '</section>';
+  }
+
+  /* La plata */
+  h += '<section class="panel"><div class="panel-h"><h2>La plata</h2></div>';
+  if (c.presupuesto > 0) h += '<div class="cuenta">' + fila('Presupuesto', plata(c.presupuesto, m)) +
+    fila('Falta cobrar', plata(Math.max(0, c.faltaCobrar), m), {sub: c.faltaCobrar < -0.004 ? 'Cobraste ' + plata(-c.faltaCobrar, m) + ' de más' : pct(Math.max(0, c.faltaCobrar) / c.presupuesto) + ' del presupuesto'}) + '</div>';
+  h += barra(c, m) + '<div class="cuenta">' +
+    fila('Entregas del cliente', plata(c.cobrado, m, true), {sw: 'ent'}) +
+    fila('Empleados', plata(-c.emp, m, true), {sw: 'emp', sub: [w && w.dias > 0 ? diasPal(w.dias) + ' de trabajo' : '', c.gastos > 0 ? pct(c.emp / c.gastos) + ' de los gastos' : ''].filter(Boolean).join(' · ')}) +
+    fila('Otros gastos', plata(-c.otros, m, true), {sw: 'mat'}) +
+    fila('Ganancia hasta hoy', plata(c.ganancia, m), {total: 1}) +
+    fila('Ya retiraste', plata(-c.retiros, m, true), {sw: 'ret'}) +
+    fila('En caja', plata(c.caja, m), {total: 1, sw: 'caja'}) + '</div>' +
+    (c.gastos > 0.004 ? '<p class="linea">Hacer la obra te costó hasta hoy <b>' + plata(c.gastos, m) + '</b>' +
+      (c.emp > 0.004 && c.otros > 0.004 ? ': ' + plata(c.emp, m) + ' de empleados y ' + plata(c.otros, m) + ' de otros gastos.' : c.emp > 0.004 ? ', todo de empleados.' : ', todo de otros gastos.') + '</p>' : '') + '</section>';
+
+  /* Movimientos */
+  const f = S.movFiltro;
+  const todos = S.movs.concat(cobros, extra);
+  const movs = todos.filter(x => f === 'todos' || claseMov(x) === f).sort(ordenMov);
+  const chips = [['todos', 'Todos'], ['entrega', 'Entregas'], ['empleados', 'Empleados'], ['gasto', 'Gastos'], ['retiro', 'Retiros']];
+  h += '<section class="panel"><div class="panel-h"><h2>Movimientos</h2></div>';
+  if (todos.length) h += '<div class="filtros">' + chips.map(x => '<button class="fch" data-a="mov-filtro" data-v="' + x[0] + '" data-k="mf-' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + x[1] + '</button>').join('') + '</div>';
+  if (!S.movsVistos) h += '<p class="nota">Cargando movimientos…</p>';
+  else if (!todos.length) h += '<p class="nota">Todavía no hay movimientos. Usá los botones de abajo para anotar entregas, pagos y retiros.</p>';
+  else if (!movs.length) h += '<p class="nota">No hay movimientos de ese tipo.</p>';
+  else h += '<div class="lista">' + movs.map(x => {
+    const entra = x.tipo === 'entrega';
+    const donde = x.jornales ? 'data-a="ver-semana" data-sem="' + esc(x.semana) + '" data-obra="' + esc(o.id) + '"' : x.avance ? 'data-a="editar-avance" data-id="' + esc(x.avance) + '"' : 'data-a="editar-mov" data-id="' + esc(x.id) + '"';
+    return '<button class="mov" ' + donde + ' data-k="mov-' + esc(x.id) + '"><span class="f">' + fechaCorta(x.fecha) + '</span>' +
+      '<span class="q"><b>' + esc(x.concepto || etiquetaMov(x)) + '</b><small><i class="sw s-' + swMov(x) + '"></i>' + etiquetaMov(x) + (x.jornales ? ' · ' + diasPal(x.dias) : x.avance ? ' · metros cobrados' : '') + (x.ejemplo ? '<span class="tag">ejemplo</span>' : '') + '</small></span>' +
+      '<span class="m">' + plata(entra ? num(x.monto) : -num(x.monto), m, true) + '</span></button>';
+  }).join('') + '</div>';
+  h += '</section>';
+
+  /* Historial de avance */
+  if (S.avs.length) {
+    const avs = S.avs.slice().sort((a, b) => claveAv(b).localeCompare(claveAv(a)));
+    const porId = {}; c.rub.forEach(r => { porId[r.id] = r; });
+    h += '<section class="panel"><div class="panel-h"><h2>Historial de avance</h2></div><div class="lista">' + avs.map(a => {
+      const esM = typeof a.metros === 'number', r = esM ? (porId[String(a.rubro || '')] || c.rub[0]) : null;
+      const v = esM ? (a.metros < 0 ? '−\u00a0' : '+\u00a0') + cant(Math.abs(a.metros)) + ' ' + esc(r ? r.unidad : (o.unidad || 'm²')) : Math.round(num(a.pct)) + '\u00a0%';
+      const rn = r && r.nombre ? r.nombre : '';
+      const est = !(esM && a.metros > 0) ? '' : !a.pagado ? '<span class="chip v-ojo">' + ico('reloj') + 'Falta cobrar</span>'
+        : num(a.cobro) + 0.5 < a.metros * (r ? r.precio : 0) ? '<span class="chip v-ojo">' + ico('reloj') + 'Cobrado en parte</span>' : '<span class="chip v-si">' + ico('si') + 'Cobrado</span>';
+      return '<button class="mov" data-a="editar-avance" data-id="' + esc(a.id) + '" data-k="av-' + esc(a.id) + '"><span class="f">' + fechaCorta(a.fecha) + '</span>' +
+        '<span class="q"><b>' + esc(a.nota || rn || (esM ? 'Metros hechos' : 'Avance')) + '</b>' +
+        ((a.nota && rn) || a.ejemplo || est ? '<small>' + (a.nota && rn ? esc(rn) : '') + est + (a.ejemplo ? '<span class="tag">ejemplo</span>' : '') + '</small>' : '') + '</span><span class="m">' + v + '</span></button>';
+    }).join('') + '</div></section>';
+  }
+
+  h += '<div class="extras"><button class="btn" data-a="copiar" data-k="copiar">Copiar resumen para el cliente</button>' +
+    (S.descargas && todos.length ? '<button class="btn" data-a="exportar" data-k="exportar">Bajar movimientos para Excel</button>' : '') + '</div>';
+  return h;
+}
+
+const pestanas = act => '<nav class="tabs" aria-label="Secciones">' + [['obras', 'Obras', 'inicio'], ['empleados', 'Empleados', 'empleados']].map(x =>
+  '<a href="#' + x[0] + '" data-k="tab-' + x[0] + '"' + (act === x[2] ? ' aria-current="page"' : '') + '>' + x[1] + '</a>').join('') + '</nav>';
+
+/* Los siete días de un empleado en una obra. Los días que tiene en otra obra se ven con la sigla de esa obra. */
+function filaAsistencia(e, c, sem, obraId, firme, cod){
+  const id = esc(e.id), ob = esc(obraId), dis = firme ? '' : ' disabled', hoyF = hoy();
+  let dias = 0;
+  const celdas = DIAS.map((d, i) => {
+    const f = masDias(sem, i), x = c.v[i], aca = x > 0 && c.ob[i] === obraId, otra = x > 0 && !aca, oo = otra ? S.obras.get(c.ob[i]) : null;
+    if (aca) dias += x;
+    const estado = aca ? (x === 1 ? 'día entero' : 'medio día') : !otra ? 'sin marcar' : oo ? 'está en ' + (oo.nombre || 'otra obra') : 'marcado sin obra';
+    return '<button class="dia' + (aca ? (x === 1 ? ' on' : ' medio') : otra ? ' otra' : '') + (f === hoyF ? ' hoy' : '') + '" data-a="dia" data-emp="' + id + '" data-i="' + i + '" data-obra="' + ob + '" data-sem="' + sem + '" data-k="dia-' + ob + '-' + id + '-' + i + '"' + dis +
+      ' aria-label="' + d[1] + ' ' + fechaCorta(f) + (f === hoyF ? ', hoy' : '') + ': ' + esc(estado) + '">' +
+      '<span class="l">' + d[0] + '</span><span class="n">' + (aca ? (x === 1 ? ico('si') : '½') : otra ? '<small>' + esc(oo ? cod.get(oo.id) || '' : '?') + '</small>' : +f.slice(8)) + '</span></button>';
+  }).join('');
+  return '<div class="as-f"><p class="as-n"><b>' + esc(e.nombre || 'Sin nombre') + '</b><span>' + (e.baja ? 'Ya no está en el equipo · ' : '') + (dias ? diasPal(dias) + ' · ' + plata(dias * c.jornal) : 'Sin días acá') + '</span></p>' +
+    '<div class="dias" role="group" aria-label="Días de ' + esc(e.nombre || 'este empleado') + '">' + celdas + '</div></div>';
+}
+
+/* La gente de una obra en una semana: una fila por empleado y los botones para sumar a alguien más. */
+function asistenciaObra(sem, obraId, s, firme, cod, op){
+  op = op || {};
+  const eq = equipoObra(sem, obraId, s, op.todos), ob = esc(obraId);
+  let dias = 0, costo = 0;
+  const filas = eq.filas.map(e => {
+    const c = cuentaEmp(s, e);
+    c.v.forEach((v, i) => { if (v && c.ob[i] === obraId) { dias += v; costo += v * c.jornal; } });
+    return filaAsistencia(e, c, sem, obraId, firme, cod);
+  }).join('');
+  const mas = op.sinSumar || !eq.resto.length ? '' : '<div class="as-mas"><p class="et">' + (eq.filas.length ? 'Sumar a alguien más' : '¿Quién trabajó acá?') + '</p><div class="filtros">' +
+    eq.resto.map(e => '<button class="fch" data-a="sumar" data-emp="' + esc(e.id) + '" data-obra="' + ob + '" data-sem="' + sem + '" data-k="sumar-' + ob + '-' + esc(e.id) + '" aria-label="Sumar a ' + esc(e.nombre || 'este empleado') + '"' + (firme ? '' : ' disabled') + '>' +
+      ico('mas') + esc(e.nombre || 'Sin nombre') + '</button>').join('') + '</div></div>';
+  return {html: filas + mas, dias, costo: r2(costo)};
+}
+
+/* Lo de un empleado en la semana: en qué obras trabajó, cuánto ganó en cada una y cuánto falta pagarle. */
+function tarjetaEmp(e, c, firme){
+  const id = esc(e.id), dis = firme ? '' : ' disabled';
+  const porOb = new Map();
+  c.v.forEach((v, i) => { if (v) porOb.set(c.ob[i], (porOb.get(c.ob[i]) || 0) + v); });
+  const desglose = [...porOb.entries()].map(x => fila(esc(x[0] ? (S.obras.get(x[0]) || {}).nombre || 'Obra sin nombre' : 'Sin obra'), plata(x[1] * c.jornal), {sub: diasPal(x[1])})).join('');
+  let et = 'A pagar', valor = plata(c.ganado), linea = '', boton = '';
+  if (c.pagado > 0 && c.saldo <= 0.004) {
+    et = '<span class="chip v-si">' + ico('si') + 'Pagado</span>'; valor = plata(c.pagado);
+    if (c.saldo < -0.004) linea = 'Le diste <b>' + plata(-c.saldo) + '</b> más de lo que ganó en la semana.';
+  } else if (c.pagado > 0) { et = 'Falta pagar'; valor = plata(c.saldo); linea = 'Ganó <b>' + plata(c.ganado) + '</b> · ya le diste <b>' + plata(c.pagado) + '</b>'; }
+  if (c.saldo > 0.004) boton = '<button class="btn pri" data-a="pagar" data-id="' + id + '" data-k="pagar-' + id + '"' + dis + '>Pagar ' + plata(c.saldo) + '</button>';
+  else if (c.pagos.length) boton = '<button class="btn" data-a="pagar" data-id="' + id + '" data-k="pagar-' + id + '"' + dis + '>Ver pagos</button>';
+  return '<section class="card emp" aria-label="' + esc(e.nombre || 'Empleado') + '">' +
+    '<div class="card-top"><h3>' + esc(e.nombre || 'Sin nombre') + '</h3><button type="button" class="cerrar" data-a="menu-emp" data-id="' + id + '" data-k="ops-' + id + '" aria-label="Más opciones de ' + esc(e.nombre || 'este empleado') + '">' + ico('ops') + '</button></div>' +
+    '<p class="sub">' + (c.jornal > 0 ? 'Gana ' + plata(c.jornal) + ' por día' : 'Falta cargar cuánto gana por día') + (e.baja ? ' <span class="tag">ya no está en el equipo</span>' : '') + '</p>' +
+    (desglose ? '<div class="cuenta">' + desglose + '</div>' : '') +
+    '<dl class="duo"><div><dt>Días trabajados</dt><dd>' + diasTxt(c.dias) + '</dd></div><div><dt>' + et + '</dt><dd>' + valor + '</dd></div></dl>' +
+    (linea ? '<p class="linea">' + linea + '</p>' : '') + boton + '</section>';
+}
+
+function vistaEmpleados(sem){
+  if (S.modo !== 'listo') return vistaInicio();
+  let h = pestanas('empleados');
+  if (!S.empVistos || !S.semVistas) return h + '<p class="carga">Cargando empleados…</p>' + (S.lentoEmp ? '<p class="nota">Todavía no llegan los datos. Sigo intentando; revisá la conexión.</p>' : '');
+  if (!S.emps.size) return h + '<section class="vacio"><h1 class="t1">Cargá a tus empleados</h1><p>Anotá a cada uno con lo que gana por día. Después marcás en cada obra los días que trabajó y acá ves cuánto pagarle en la semana.</p></section>';
+  const s = semana(sem), lista = empleadosDe(s), firme = S.empFirmes && S.semFirmes;
+  h += '<div class="sem-nav"><button class="ib" data-a="semana" data-v="' + masDias(sem, -7) + '" data-k="sem-ant" aria-label="Semana anterior">' + ico('atras') + '</button>' +
+    '<p class="sem-t"><small>' + nombreSemana(sem) + '</small><b>' + rangoSemana(sem) + '</b></p>' +
+    '<button class="ib" data-a="semana" data-v="' + masDias(sem, 7) + '" data-k="sem-sig" aria-label="Semana siguiente">' + ico('adelante') + '</button></div>';
+  if (sem !== lunesDe(hoy())) h += '<button class="btn sm sem-hoy" data-a="semana" data-v="" data-k="sem-hoy">Volver a esta semana</button>';
+  if (!lista.length) return h + '<p class="nota">No hay nadie en el equipo. Sumá un empleado con el botón de abajo.</p>';
+  let dias = 0, ganado = 0, pagado = 0, falta = 0;
+  const filas = lista.map(e => { const c = cuentaEmp(s, e); dias += c.dias; ganado += c.ganado; pagado += c.pagado; falta += Math.max(0, c.saldo); return [e, c]; });
+  h += '<section class="board" aria-label="Pagos de la semana">' +
+    '<div class="board-top"><span>Jornales de la semana</span><span>' + lista.length + (lista.length === 1 ? ' empleado' : ' empleados') + '</span></div>' +
+    '<div><p class="lab">Falta pagar</p><p class="hero">' + plata(falta) + '</p></div>' +
+    (ganado > 0 && falta < 0.005 ? '<p><span class="chip v-si">' + ico('si') + 'Semana pagada</span></p>' : '') +
+    '<p class="board-in"><span>Ganaron en la semana</span><b>' + plata(ganado) + '</b></p>' +
+    '<dl class="cifras"><div><dt>Días trabajados</dt><dd>' + diasTxt(dias) + '</dd></div><div><dt>Ya pagaste</dt><dd>' + plata(pagado) + '</dd></div></dl></section>';
+  if (!firme && S.lentoEmp) h += '<p class="nota">Sin conexión con los datos: lo que ves puede estar desactualizado y por ahora no se puede cargar nada.</p>';
+
+  /* Cada obra por separado, con su gente */
+  const cod = codigos(), os = obrasDeSemana(s);
+  h += '<div class="sec-h"><h2>Quién trabajó en cada obra</h2><button class="btn sm" data-a="ir-pagos" data-k="ir-pagos">Ir a los pagos</button></div>' +
+    '<p class="nota">En cada obra tocá los días que trabajó cada uno. Un toque es día entero, dos es medio día y tres lo borra.</p><div class="cards">';
+  for (const o of os.lista) {
+    const a = asistenciaObra(sem, o.id, s, firme, cod), oid = esc(o.id);
+    h += '<section class="card" id="as-' + oid + '" aria-label="Quién trabajó en ' + esc(o.nombre || 'la obra') + '">' +
+      '<div class="card-top"><h3>' + esc(o.nombre || 'Obra sin nombre') + '</h3><a class="btn sm" href="#obra-' + oid + '" data-k="ir-' + oid + '">Ver obra</a></div>' +
+      '<p class="sub">' + (a.dias ? diasPal(a.dias) + ' · ' + plata(a.costo) + ' en jornales' : 'Sin días cargados en esta semana') + '</p><div class="as-l">' + a.html + '</div></section>';
+  }
+  if (os.sinObra || !os.lista.length) {
+    const a = asistenciaObra(sem, '', s, firme, cod, {todos: !os.lista.length, sinSumar: os.lista.length > 0});
+    h += '<section class="card" id="as-sin" aria-label="Días sin obra"><div class="card-top"><h3>Sin obra</h3></div>' +
+      '<p class="sub">' + (os.lista.length ? 'Estos días no se suman al costo de ninguna obra. Para pasar uno a una obra, tocá ese mismo día en la obra donde trabajó.' : 'Todavía no hay obras en pesos, así que los días quedan sin obra.') + '</p><div class="as-l">' + a.html + '</div></section>';
+  }
+  h += '</div>';
+
+  /* Cada empleado: de qué obras le toca cobrar y cuánto */
+  h += '<div class="sec-h" id="pagos"><h2>Cuánto pagarle a cada uno</h2></div><div class="cards">' + filas.map(x => tarjetaEmp(x[0], x[1], firme)).join('') + '</div>';
+  return h;
+}
+
+function ruta(){
+  let m = /^#obra-([A-Za-z0-9]+)$/.exec(location.hash);
+  if (m) return {vista: 'obra', id: m[1]};
+  m = /^#empleados(?:-(\d{4}-\d{2}-\d{2}))?$/.exec(location.hash);
+  if (m) return {vista: 'empleados', semana: lunesDe(m[1] || hoy())};
+  return {vista: 'inicio'};
+}
+
+function render(){
+  const ae = document.activeElement, k = ae && ae.dataset ? ae.dataset.k : null;
+  const r = ruta();
+  memoTrabajo = null; memoCod = null;
+  $('#cab').innerHTML = r.vista === 'obra'
+    ? '<a class="hbtn" href="#obras" data-k="volver">' + ico('atras') + 'Obras</a>'
+    : '<h1 class="marca">Caja de obras</h1>';
+  $('#view').innerHTML = r.vista === 'obra' ? vistaObra(r.id) : r.vista === 'empleados' ? vistaEmpleados(r.semana) : vistaInicio();
+  const dock = $('#dock');
+  let d = '';
+  if (S.modo === 'listo' && S.db) {
+    if (r.vista === 'inicio') d = '<div class="dock-in">' + ([...S.obras.values()].some(o => o.estado !== 'terminada') ? '<button class="btn" data-a="ingreso" data-k="ingreso">' + ico('entrega') + 'Entró plata</button>' : '') +
+      '<button class="btn pri" data-a="nueva-obra" data-k="nueva-obra">' + ico('mas') + 'Nueva obra</button></div>';
+    else if (r.vista === 'empleados') { if (S.empVistos && S.semVistas) d = '<div class="dock-in"><button class="btn pri" data-a="nuevo-emp" data-k="nuevo-emp">' + ico('mas') + 'Nuevo empleado</button></div>'; }
+    else if (S.obras.has(r.id)) d = '<div class="dock-in">' + [['entrega', 'Entrega'], ['empleados', 'Empleados'], ['gasto', 'Gasto'], ['retiro', 'Retiro']].map(x =>
+      '<button class="dk" data-a="nuevo-mov" data-clase="' + x[0] + '" data-k="dk-' + x[0] + '">' + ico(x[0]) + '<span>' + x[1] + '</span></button>').join('') + '</div>';
+  }
+  dock.innerHTML = d; dock.hidden = !d;
+  pintarEstado();
+  if (hoja && hoja.tipo === 'pago') actualizarHoja();
+  if (k && !hoja) { const el = document.querySelector('[data-k="' + k.replace(/["\\]/g, '') + '"]'); if (el) el.focus({preventScroll: true}); }
+}
+
+function pintarEstado(){
+  let t = '';
+  if (S.modo === 'sin-db') t = 'Sin guardar';
+  else if (S.pend > 0) t = 'Guardando…';
+  else if (S.guardado > Date.now()) t = 'Guardado';
+  $('#estado').textContent = t;
+}
+
+let tToast = null;
+function toast(t){
+  const el = $('#toast'); el.textContent = t; el.hidden = false;
+  clearTimeout(tToast); tToast = setTimeout(() => { el.hidden = true; }, 3200);
+}
+
+/* ---------- datos ---------- */
+function msjError(e){
+  const c = e && e.code;
+  if (c === 'quota_exceeded') return 'No hay más lugar para guardar. Borrá movimientos viejos y probá de nuevo.';
+  if (c === 'invalid_argument') return 'No se pudo guardar. Puede que no tengas permiso para editar.';
+  if (c === 'revoked' || c === 'not_granted') return 'Se perdió el acceso a los datos. Volvé a abrir la página.';
+  return 'No se pudo guardar. Revisá la conexión y probá de nuevo.';
+}
+
+async function escribir(fn){
+  S.pend++; pintarEstado();
+  try {
+    let r;
+    try { r = await fn(); }
+    catch (e) {
+      if (!e || e.code !== 'unavailable') throw e;
+      await new Promise(ok => setTimeout(ok, 400 + Math.random() * 600));
+      r = await fn();
+    }
+    S.guardado = Date.now() + 2500; setTimeout(pintarEstado, 2600);
+    return r;
+  } finally { S.pend--; pintarEstado(); }
+}
+
+/* Una escritura por vez en cada documento. */
+const colas = new Map();
+function encolar(clave, fn){
+  const p = (colas.get(clave) || Promise.resolve()).catch(() => {}).then(() => escribir(fn));
+  colas.set(clave, p);
+  return p;
+}
+
+/* Los totales de cada obra se guardan en la obra, así la pantalla de inicio no tiene que leer todos los movimientos. */
+let tSync = null, sinPermiso = false;
+const enviados = new Map(), ritmo = new Map();
+function programarSync(){ clearTimeout(tSync); tSync = setTimeout(sincronizar, 700); }
+function sincronizar(){
+  clearTimeout(tSync); tSync = null;
+  const id = S.abierta;
+  if (!id || !S.db || sinPermiso || !(S.movsFirmes && S.avsFirmes)) return;
+  const o = S.obras.get(id);
+  if (!o) return;
+  const t = totales(S.movs, S.avs, o);
+  if (mismosTot(t, o.tot)) return;
+  const firma = JSON.stringify(t), ahora = Date.now(), ult = enviados.get(id);
+  if (ult && ult.firma === firma && ahora - ult.t < 10000) return;
+  const reg = (ritmo.get(id) || []).filter(x => ahora - x < 60000);
+  if (reg.length >= 8) return;
+  reg.push(ahora); ritmo.set(id, reg); enviados.set(id, {firma, t: ahora});
+  encolar('obras/' + id, () => S.db.doc('obras/' + id).update({tot: t})).catch(e => { if (e && e.code === 'invalid_argument') sinPermiso = true; });
+}
+
+function suscribirObra(){
+  const id = S.abierta;
+  if (!id || !S.db || S.bajas.length) return;
+  const base = 'obras/' + id, alFallar = () => { if (S.abierta === id) toast('Se cortó la conexión con los datos. Volvé a abrir la página.'); };
+  S.bajas.push(S.db.collection(base + '/movimientos').onSnapshot(s => {
+    if (S.abierta !== id) return;
+    S.movs = s.docs.map(d => Object.assign({}, d.data(), {id: d.id}));
+    S.movsVistos = true;
+    if (!s.metadata.fromCache) S.movsFirmes = true;
+    render(); programarSync();
+  }, alFallar));
+  S.bajas.push(S.db.collection(base + '/avances').onSnapshot(s => {
+    if (S.abierta !== id) return;
+    S.avs = s.docs.map(d => Object.assign({}, d.data(), {id: d.id}));
+    if (!s.metadata.fromCache) S.avsFirmes = true;
+    render(); programarSync();
+  }, alFallar));
+}
+function cerrarObra(){
+  if (S.abierta) sincronizar();
+  S.bajas.forEach(f => { try { f(); } catch (_) {} });
+  S.bajas = []; S.abierta = null; S.movs = []; S.avs = [];
+  S.movsVistos = S.movsFirmes = S.avsFirmes = false;
+}
+function abrirObra(id){
+  if (S.abierta === id) return;
+  cerrarObra();
+  S.abierta = id; S.movFiltro = 'todos'; S.semObra = null;
+  suscribirObra();
+}
+
+function alCambiarRuta(){
+  const r = ruta();
+  if (r.vista === 'obra') abrirObra(r.id); else cerrarObra();
+  render();
+  window.scrollTo(0, 0);
+}
+
+async function conectar(){
+  const tLento = setTimeout(() => { if (!S.obrasFirmes) { S.lento = true; render(); } }, 10000);
+  let db = null;
+  try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (_) { db = null; }
+  if (!db) { clearTimeout(tLento); S.modo = 'sin-db'; render(); return; }
+  S.db = db;
+  db.collection('obras').onSnapshot(s => {
+    S.obras = new Map(s.docs.map(d => [d.id, Object.assign({}, d.data(), {id: d.id})]));
+    if (!s.metadata.fromCache) { S.obrasFirmes = true; S.lento = false; clearTimeout(tLento); }
+    if (S.obrasFirmes || s.size > 0) S.modo = 'listo';
+    render();
+    if (S.abierta) programarSync();   // si cambió un precio, los totales guardados se ponen al día
+  }, () => { clearTimeout(tLento); if (S.modo !== 'listo') { S.modo = 'cargando'; S.lento = true; } render(); toast('No se pudo leer los datos. Volvé a abrir la página.'); });
+  suscribirObra();
+  const tLentoE = setTimeout(() => { if (!(S.empFirmes && S.semFirmes)) { S.lentoEmp = true; render(); } }, 10000);
+  const alLlegar = () => { if (S.empFirmes && S.semFirmes) { S.lentoEmp = false; clearTimeout(tLentoE); } render(); };
+  const alFallarE = () => { clearTimeout(tLentoE); S.lentoEmp = true; render(); toast('No se pudo leer los datos de empleados. Volvé a abrir la página.'); };
+  db.collection('empleados').onSnapshot(s => {
+    S.emps = new Map(s.docs.map(d => [d.id, Object.assign({}, d.data(), {id: d.id})]));
+    S.empVistos = true;
+    if (!s.metadata.fromCache) S.empFirmes = true;
+    alLlegar();
+  }, alFallarE);
+  db.collection('semanas').onSnapshot(s => {
+    S.sems = new Map(s.docs.map(d => [d.id, d.data()]));
+    S.semVistas = true;
+    if (!s.metadata.fromCache) S.semFirmes = true;
+    alLlegar();
+  }, alFallarE);
+  try { S.descargas = (await window.claude.use('downloads')) || null; if (S.descargas) render(); } catch (_) {}
+}
+
+/* ---------- hojas ---------- */
+const val = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+const radio = n => { const el = document.querySelector('#sheet input[name="' + n + '"]:checked'); return el ? el.value : ''; };
+
+function segmento(nombre, leyenda, ops){
+  return '<fieldset class="seg"><legend>' + leyenda + '</legend><div class="seg-ops">' + ops.map(o =>
+    '<label><input type="radio" name="' + nombre + '" id="' + nombre + '-' + o[0] + '" value="' + o[0] + '"><span>' + o[1] + '</span></label>').join('') + '</div></fieldset>';
+}
+function campoPlata(id, etq, o){
+  o = o || {};
+  return '<label class="campo' + (o.gr ? ' gr' : '') + '"><span>' + etq + (o.opc ? ' <em>opcional</em>' : '') + '</span><div class="plata-in"><b data-simb>$</b>' +
+    '<input id="' + id + '" type="text" inputmode="decimal" autocomplete="off" placeholder="0" enterkeyhint="done" data-plata' + (o.foco ? ' data-foco' : '') + '></div>' + (o.ayuda ? '<small>' + o.ayuda + '</small>' : '') + '</label>';
+}
+function campoTexto(id, etq, o){
+  o = o || {};
+  return '<label class="campo"><span>' + etq + (o.opc ? ' <em>opcional</em>' : '') + '</span><input id="' + id + '" type="' + (o.tipo || 'text') + '" autocomplete="off" maxlength="80"' +
+    (o.ph ? ' placeholder="' + o.ph + '"' : '') + (o.modo ? ' inputmode="' + o.modo + '"' : '') + (o.foco ? ' data-foco' : '') + '></label>';
+}
+const UNIDADES = '<option value="m²">m²</option><option value="m">m lineal</option><option value="m³">m³</option>';
+function filasRubro(d){
+  const varios = d.filas.length > 1;
+  return d.filas.map((k, i) => '<fieldset class="rub-f"><legend>' + (varios ? 'Rubro ' + (i + 1) : 'Qué cobrás por metro') + '</legend><div class="rub-c">' +
+    '<input type="hidden" id="f-r' + k + '-id">' +
+    campoTexto('f-r' + k + '-nombre', 'Nombre', {opc: !varios, ph: 'Ej. Tabiques Durlock'}) +
+    '<div class="fila2">' + campoPlata('f-r' + k + '-precio', 'Precio por unidad') +
+    '<label class="campo"><span>Unidad</span><select id="f-r' + k + '-unidad">' + UNIDADES + '</select></label></div>' +
+    campoTexto('f-r' + k + '-total', 'Cantidad total', {opc: 1, modo: 'decimal', ph: '0'}) +
+    (varios ? '<button type="button" class="btn sm del" data-a="rubro-menos" data-fila="' + k + '">Quitar rubro</button>' : '') + '</div></fieldset>').join('');
+}
+function cambiarRubros(fn){
+  if (!hoja || hoja.tipo !== 'obra') return;
+  const v = leerVals();
+  fn(hoja);
+  $('#f-rubros').innerHTML = filasRubro(hoja);
+  ponerVals(v);
+  actualizarHoja();
+}
+const zonaBorrar = t => '<div class="zona" id="zona-borrar"><button type="button" class="btn del" data-a="pedir-borrar">' + t + '</button></div>';
+
+function plantilla(d){
+  if (d.tipo === 'menu' || d.tipo === 'menu-emp') {   // los tres puntitos de una obra o de un empleado
+    const emp = d.tipo === 'menu-emp';
+    return '<form class="hoja" id="hoja" novalidate role="dialog" aria-modal="true" aria-labelledby="hoja-t">' +
+      '<div class="hoja-h"><h2 id="hoja-t">' + esc(d.nombre) + '</h2><button type="button" class="cerrar" data-a="cerrar" aria-label="Cerrar">' + ico('cerrar') + '</button></div>' +
+      '<button type="button" class="btn" data-a="' + (emp ? 'menu-emp-editar' : 'menu-editar') + '">' + (emp ? 'Editar nombre o jornal' : 'Editar obra') + '</button>' +
+      (!emp ? '' : '<p class="calc">' + (d.baja ? 'Ya no está en el equipo. Lo que trabajó sigue contando en el costo de cada obra.'
+        : 'Si ya no va más, quitalo del equipo. Lo que trabajó no se borra: sus días siguen contando en el costo de cada obra y en las semanas en que estuvo.') + '</p>') +
+      '<p class="err" id="f-error" role="alert" hidden></p>' +
+      (!emp ? zonaBorrar('Borrar obra') : d.baja ? '<div class="zona"><button type="button" class="btn" data-a="emp-alta">Volver a sumarlo al equipo</button></div>' : zonaBorrar('Quitar del equipo')) + '</form>';
+  }
+  if (d.tipo === 'copia') {
+    return '<form class="hoja" id="hoja" novalidate role="dialog" aria-modal="true" aria-labelledby="hoja-t">' +
+      '<div class="hoja-h"><h2 id="hoja-t">' + (APARTE ? 'Cuenta y copia' : 'Copia de seguridad') + '</h2><button type="button" class="cerrar" data-a="cerrar" aria-label="Cerrar">' + ico('cerrar') + '</button></div>' +
+      (APARTE ? '<p class="calc">Entraste como <b>' + esc(APARTE.correo || 'tu usuario') + '</b>. Tus datos se guardan en la nube con esa cuenta.</p>' : '') +
+      '<p class="et">Bajar una copia</p>' +
+      '<p class="calc">Es un archivo con todas tus obras, movimientos, avances, empleados y semanas. Guardalo en un lugar seguro, por ejemplo mandándotelo por WhatsApp o por correo.' +
+        (APARTE ? '' : ' Sirve también para pasar tus datos a la app aparte: la bajás acá y la cargás allá.') + '</p>' +
+      '<button type="button" class="btn pri" data-a="copia-bajar" data-k="copia-bajar">Bajar una copia</button>' +
+      (APARTE ? '<p class="et">Cargar una copia</p>' +
+          '<p class="calc">Trae a esta cuenta todo lo que hay en un archivo de copia. Si ya tenés cosas cargadas, lo de la copia pisa a lo que coincida y lo demás queda como está.</p>' +
+          '<button type="button" class="btn" data-a="copia-elegir" data-k="copia-elegir">Elegir el archivo</button>' +
+          '<input type="file" id="f-archivo" class="vh" accept="application/json,.json" tabindex="-1" aria-hidden="true"><div id="f-copia"></div>' : '') +
+      '<p class="err" id="f-error" role="alert" hidden></p>' +
+      (APARTE ? '<div class="zona"><button type="button" class="btn" data-a="salir" data-k="salir">Cerrar sesión</button></div>' : '') + '</form>';
+  }
+  let titulo = '', c = '', guardar = 'Guardar', borrar = '';
+  if (d.tipo === 'obra') {
+    titulo = d.id ? 'Editar obra' : 'Nueva obra'; guardar = 'Guardar obra';
+    c = campoTexto('f-nombre', 'Nombre de la obra', {ph: 'Ej. Obra Los Aromos', foco: !d.id}) +
+      campoTexto('f-cliente', 'Cliente', {opc: 1}) +
+      campoTexto('f-detalle', 'Qué se hace', {opc: 1, ph: 'Ej. Locales comerciales'}) +
+      segmento('f-modo', '¿Cómo la cobrás?', [['pct', 'Precio cerrado'], ['m', 'Por metro']]) +
+      '<div data-si="pct">' + campoPlata('f-presupuesto', 'Presupuesto total') + '</div>' +
+      '<div data-si="m" class="rub-ed"><div id="f-rubros" class="rub-l">' + filasRubro(d) + '</div>' +
+        '<button type="button" class="btn sm" data-a="rubro-mas">' + ico('mas') + 'Agregar rubro</button><p class="calc" id="f-calc"></p></div>' +
+      segmento('f-moneda', 'Moneda', [['ARS', 'Pesos'], ['USD', 'Dólares']]) +
+      (d.id ? segmento('f-estado', 'Estado', [['activa', 'Activa'], ['terminada', 'Terminada']])
+            : campoPlata('f-entrega', 'Entrega inicial', {opc: 1, ayuda: 'Lo que el cliente ya te dio. Queda anotado con la fecha de hoy.'}));
+    if (d.id) borrar = zonaBorrar('Borrar obra');
+  } else if (d.tipo === 'mov') {
+    titulo = 'Movimiento';
+    c = segmento('f-clase', 'Qué es', [['entrega', 'Entrega'], ['empleados', 'Empleados'], ['gasto', 'Gasto'], ['retiro', 'Retiro']]) +
+      campoPlata('f-monto', 'Monto', {gr: 1, foco: !d.id}) +
+      campoTexto('f-fecha', 'Fecha', {tipo: 'date'}) +
+      campoTexto('f-concepto', 'Detalle', {opc: 1}) +
+      '<p class="calc" data-si="empleados">Los días que marcás en Mano de obra ya cuentan solos como costo de esta obra. Usá esto solo para pagos a gente que no está en tu equipo.</p>';
+    if (d.id) borrar = zonaBorrar('Borrar');
+  } else if (d.tipo === 'emp') {
+    titulo = d.id ? 'Editar empleado' : 'Nuevo empleado';
+    c = campoTexto('f-nombre', 'Nombre', {ph: 'Ej. Juan Pérez', foco: !d.id}) + campoPlata('f-jornal', 'Cuánto gana por día', {gr: 1}) + '<p class="calc" id="f-calc"></p>';
+    if (d.id) borrar = d.baja ? '<div class="zona"><button type="button" class="btn" data-a="emp-alta">Volver a sumarlo al equipo</button></div>' : zonaBorrar('Quitar del equipo');
+  } else if (d.tipo === 'ingreso') {
+    titulo = 'Entró plata'; guardar = 'Anotar';
+    c = '<label class="campo"><span>¿De qué obra?</span><select id="f-obra-in">' + (d.obras.length > 1 ? '<option value="?">Elegí la obra…</option>' : '') +
+        d.obras.map(o => '<option value="' + esc(o.id) + '">' + esc(o.nombre) + '</option>').join('') + '</select></label>' +
+      campoPlata('f-monto', '¿Cuánta plata?', {gr: 1}) + campoTexto('f-fecha', 'Fecha', {tipo: 'date'}) +
+      campoTexto('f-concepto', 'Detalle', {opc: 1, ph: 'Ej. Segunda entrega'}) + '<p class="calc" id="f-calc"></p>';
+  } else if (d.tipo === 'pago') {
+    titulo = 'Pagarle a ' + esc(d.nombre || 'un empleado'); guardar = 'Anotar pago';
+    c = '<p class="linea" id="f-resumen"></p><div id="f-pagos"></div>' + campoPlata('f-monto', 'Cuánto le pagás', {gr: 1}) + '<p class="calc" id="f-calc"></p>' +
+      campoTexto('f-fecha', 'Fecha', {tipo: 'date'});
+  } else {
+    if (d.modo === 'm') {
+      titulo = 'Metros hechos';
+      c = (d.rubros.length > 1 ? '<label class="campo"><span>Rubro</span><select id="f-rubro">' + d.rubros.map(r => '<option value="' + esc(r.id) + '">' + esc(r.nombre || 'Rubro sin nombre') + '</option>').join('') + '</select></label>' : '') +
+        campoTexto('f-metros-av', 'Cantidad que se hizo', {modo: 'decimal', ph: '0', foco: !d.id}) + '<p class="calc" id="f-calc"></p>' +
+        segmento('f-pagado', '¿El cliente ya te pagó estos metros?', [['no', 'Todavía no'], ['si', 'Sí, ya los cobré']]) +
+        '<div data-si="cobrado">' + campoPlata('f-cobro-monto', '¿Cuánta plata te dio?', {gr: 1}) + '</div><p class="calc" id="f-cobro"></p>';
+    } else {
+      titulo = 'Avance de la obra';
+      c = '<div class="campo"><span id="f-pct-l">¿Cuánto va la obra?</span><div class="pct-fila"><button type="button" class="btn" data-a="pct-d" data-d="-5" aria-label="Bajar 5">−5</button>' +
+        '<output id="f-pct-v" for="f-pct">0 %</output><button type="button" class="btn" data-a="pct-d" data-d="5" aria-label="Subir 5">+5</button></div>' +
+        '<input type="range" id="f-pct" min="0" max="100" step="1" value="0" aria-labelledby="f-pct-l"></div>';
+    }
+    c += campoTexto('f-fecha', 'Fecha', {tipo: 'date'}) + campoTexto('f-nota', 'Detalle', {opc: 1, ph: d.modo === 'm' ? 'Ej. Local 2' : 'Ej. Terminamos la losa'});
+    if (d.id) borrar = zonaBorrar('Borrar');
+  }
+  return '<form class="hoja" id="hoja" novalidate role="dialog" aria-modal="true" aria-labelledby="hoja-t">' +
+    '<div class="hoja-h"><h2 id="hoja-t">' + titulo + '</h2><button type="button" class="cerrar" data-a="cerrar" aria-label="Cerrar">' + ico('cerrar') + '</button></div>' +
+    c + '<p class="err" id="f-error" role="alert" hidden></p>' +
+    '<div class="hoja-f">' + borrar + '<button type="submit" class="btn pri" id="f-guardar">' + guardar + '</button></div></form>';
+}
+
+function leerVals(){
+  const v = {};
+  document.querySelectorAll('#sheet input[id], #sheet select[id]').forEach(el => { v[el.id] = (el.type === 'radio' || el.type === 'checkbox') ? el.checked : el.value; });
+  return v;
+}
+function ponerVals(v){
+  for (const id in v) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    if (el.type === 'radio' || el.type === 'checkbox') el.checked = !!v[id]; else el.value = v[id];
+  }
+}
+
+function abrirHoja(d, vals){
+  const ae = document.activeElement;
+  abridor = ae && ae.dataset && ae.dataset.k ? ae.dataset.k : null;
+  hoja = d; ultPagos = null;
+  const cont = $('#sheet');
+  cont.innerHTML = plantilla(d);
+  cont.hidden = false;
+  document.body.classList.add('con-hoja');
+  ponerVals(vals || {});
+  actualizarHoja();
+  const foco = cont.querySelector('[data-foco]') || $('#hoja-t');
+  if (foco.tagName === 'H2') foco.tabIndex = -1;
+  try { foco.focus({preventScroll: true}); } catch (_) {}
+}
+function cerrarHoja(){
+  if (!hoja) return;
+  hoja = null;
+  const cont = $('#sheet');
+  cont.hidden = true; cont.innerHTML = '';
+  document.body.classList.remove('con-hoja');
+  if (abridor) { const el = document.querySelector('[data-k="' + abridor.replace(/["\\]/g, '') + '"]'); if (el) el.focus({preventScroll: true}); }
+  abridor = null;
+}
+
+const TITULOS = {entrega: 'Entrega del cliente', empleados: 'Pago a empleados', gasto: 'Gasto de obra', retiro: 'Retiro tuyo'};
+const EJEMPLOS = {entrega: 'Ej. Segunda entrega', empleados: 'Ej. Ayudante por el día', gasto: 'Ej. Flete o alquiler de andamios', retiro: 'Ej. Retiro de diciembre'};
+function actualizarHoja(){
+  if (!hoja) return;
+  const cont = $('#sheet');
+  if (hoja.tipo === 'obra') {
+    const modo = radio('f-modo') || 'pct', m = radio('f-moneda') || 'ARS';
+    cont.querySelectorAll('[data-si]').forEach(el => { el.hidden = el.dataset.si !== modo; });
+    cont.querySelectorAll('[data-simb]').forEach(el => { el.textContent = SIMB[m]; });
+    let suma = 0, completo = (hoja.filas || []).length > 0;
+    (hoja.filas || []).forEach(k => { const pr = leerNumero(val('f-r' + k + '-precio')), q = leerNumero(val('f-r' + k + '-total')); if (pr > 0 && q > 0) suma += pr * q; else completo = false; });
+    const calc = $('#f-calc');
+    if (calc) calc.textContent = completo ? 'Presupuesto: ' + plata(suma, m) : 'Con la cantidad total de cada rubro, la app calcula el presupuesto y el avance. Si no la sabés, dejala vacía.';
+  } else if (hoja.tipo === 'mov') {
+    const clase = radio('f-clase') || 'entrega';
+    cont.querySelectorAll('[data-si]').forEach(el => { el.hidden = el.dataset.si !== clase; });
+    cont.querySelectorAll('[data-simb]').forEach(el => { el.textContent = SIMB[hoja.moneda] || '$'; });
+    $('#hoja-t').textContent = TITULOS[clase];
+    $('#f-concepto').placeholder = EJEMPLOS[clase];
+  } else if (hoja.tipo === 'emp') {
+    const j = r2(leerNumero(val('f-jornal')));
+    $('#f-calc').textContent = !hoja.id ? 'Después marcás los días que vino y la app calcula cuánto pagarle.'
+      : j > 0 && j !== r2(hoja.jornal) ? 'El cambio vale desde la semana del ' + fechaCorta(hoja.semana) + '. Las semanas anteriores y las que ya tienen pagos no cambian.' : '';
+  } else if (hoja.tipo === 'ingreso') {
+    const o = (hoja.obras || []).find(q => q.id === val('f-obra-in'));
+    cont.querySelectorAll('[data-simb]').forEach(el => { el.textContent = SIMB[o ? o.moneda : 'ARS'] || '$'; });
+    $('#f-calc').textContent = o ? 'Queda anotada como entrega del cliente en ' + o.nombre + '.' : '';
+  } else if (hoja.tipo === 'pago') {
+    const e = S.emps.get(hoja.emp);
+    if (!e) return;
+    const c = cuentaEmp(semana(hoja.semana), e), x = r2(leerNumero(val('f-monto')));
+    const porOb = {};
+    c.v.forEach((v, i) => { if (v) porOb[c.ob[i]] = (porOb[c.ob[i]] || 0) + v; });
+    const partes = Object.keys(porOb).map(k => esc(k ? (S.obras.get(k) || {}).nombre || 'Obra sin nombre' : 'Sin obra') + ': ' + diasPal(porOb[k]) + ', ' + plata(porOb[k] * c.jornal));
+    $('#f-resumen').innerHTML = 'Semana del ' + rangoSemana(hoja.semana) + ': <b>' + diasPal(c.dias) + '</b> × ' + plata(c.jornal) + ' = <b>' + plata(c.ganado) + '</b>' + (partes.length ? '<br>' + partes.join(' · ') : '');
+    const lista = !c.pagos.length ? '' : '<p class="et">Pagos de esta semana</p><div class="lista">' + c.pagos.map(p => {
+      const pid = esc(p.id);
+      return '<div class="pg"><span class="f">' + fechaCorta(p.fecha) + '</span><span class="q"><b>' + plata(p.monto) + '</b></span>' +
+        (hoja.confirmar === p.id ? '<span class="zona"><button type="button" class="btn sm del" data-a="pago-si" data-id="' + pid + '">Sí, borrar</button><button type="button" class="btn sm" data-a="pago-no">No</button></span>'
+          : '<button type="button" class="btn sm" data-a="pago-pedir" data-id="' + pid + '">Borrar</button>') + '</div>';
+    }).join('') + '</div>';
+    if (lista !== ultPagos) { $('#f-pagos').innerHTML = lista; ultPagos = lista; }
+    let t;
+    if (c.saldo > 0.004) t = 'Falta pagarle ' + plata(c.saldo) + '.' + (x > 0 && x < c.saldo - 0.004 ? ' Después de este pago quedan ' + plata(c.saldo - x) + ' por pagarle.' : x > c.saldo + 0.004 ? ' Son ' + plata(x - c.saldo) + ' más de lo que falta.' : '');
+    else if (c.pagado > 0) t = c.saldo < -0.004 ? 'Esta semana ya le pagaste ' + plata(-c.saldo) + ' de más.' : 'Esta semana ya está pagada.';
+    else t = 'Todavía no tiene días marcados en esta semana.';
+    $('#f-calc').textContent = t;
+  } else if (hoja.modo === 'm') {
+    const rs = hoja.rubros || [], r = rs.find(q => q.id === val('f-rubro')) || rs[0] || {id: '', unidad: 'm²', total: 0, llevas: 0};
+    const x = leerNumero(val('f-metros-av')), base = num(r.llevas) - (hoja.previoRubro === r.id ? num(hoja.previo) : 0), tot = num(r.total), nuevo = base + x;
+    $('#f-calc').textContent = 'Llevás ' + cant(base) + ' ' + r.unidad + (rs.length > 1 ? ' en este rubro' : '') + '.' + (x ? ' Con esto quedan ' + cant(nuevo) + (tot > 0 ? ' de ' + cant(tot) + ' ' + r.unidad + ' (' + pct(Math.min(1, nuevo / tot)) + ')' : ' ' + r.unidad) + '.' : '');
+    // lo cobrado: arranca en metros por precio, pero vale la cifra que pongas vos
+    const pag = radio('f-pagado') === 'si', xr = r2(x), vale = xr > 0 ? r2(xr * precioRubro(hoja.obraId, r.id)) : 0;
+    cont.querySelectorAll('[data-si="cobrado"]').forEach(el => { el.hidden = !pag; });
+    cont.querySelectorAll('[data-simb]').forEach(el => { el.textContent = SIMB[hoja.moneda] || '$'; });
+    const cm = $('#f-cobro-monto'), co = $('#f-cobro');
+    if (cm && pag && !hoja.cobroManual) cm.value = aCampo(vale);
+    if (co) {
+      const puesto = cm ? r2(leerNumero(cm.value)) : 0;
+      co.textContent = !(xr > 0) ? '' : !pag ? (vale > 0 ? 'Quedan ' + plata(vale, hoja.moneda) + ' por cobrar.' : '')
+        : (vale > 0 ? 'Por los metros son ' + plata(vale, hoja.moneda) + (puesto > 0 && Math.abs(puesto - vale) > 0.5 ? ', pero se anota la cifra que pusiste. ' : '. ') : '') + 'Esa plata entra sola como entrega del cliente: no la cargues otra vez con el botón Entrega.';
+    }
+  } else {
+    const pv = $('#f-pct-v'); if (pv) pv.textContent = Math.round(num(val('f-pct'))) + '\u00a0%';
+  }
+}
+
+let ultPagos = null;
+function errorHoja(t){ const el = $('#f-error'); if (el) { el.textContent = t; el.hidden = false; } }
+
+let guardando = false;
+async function guardarHoja(){
+  if (!hoja || guardando || !S.db) return;
+  const d = hoja, db = S.db;
+  if (d.tipo === 'menu' || d.tipo === 'menu-emp' || d.tipo === 'copia') return;
+  let tarea, despues = null;
+  if (d.tipo === 'obra') {
+    const nombre = val('f-nombre').trim();
+    if (!nombre) return errorHoja('Ponele un nombre a la obra.');
+    const datos = {nombre, cliente: val('f-cliente').trim(), detalle: val('f-detalle').trim(), moneda: radio('f-moneda') || 'ARS', modo: radio('f-modo') || 'pct',
+      presupuesto: r2(leerNumero(val('f-presupuesto')))};
+    if (datos.modo === 'm') {
+      const rubros = (d.filas || []).map(k => ({id: val('f-r' + k + '-id') || nid('r'), nombre: val('f-r' + k + '-nombre').trim(), unidad: val('f-r' + k + '-unidad') || 'm²',
+        precio: r2(leerNumero(val('f-r' + k + '-precio'))), total: r2(leerNumero(val('f-r' + k + '-total')))})).filter(r => r.nombre || r.precio > 0 || r.total > 0);
+      if (!rubros.length || rubros.some(r => !(r.precio > 0))) return errorHoja(rubros.length > 1 ? 'Poné el precio de cada rubro.' : 'Poné el precio por metro.');
+      if (rubros.length > 1 && rubros.some(r => !r.nombre)) return errorHoja('Ponele un nombre a cada rubro.');
+      datos.rubros = rubros; datos.unidad = rubros[0].unidad; datos.precioMetro = rubros[0].precio; datos.metrosTotales = rubros[0].total;
+    }
+    if (d.id) {
+      datos.estado = radio('f-estado') || 'activa';
+      const o = S.obras.get(d.id);
+      if (o && o.ejemploNum) datos.ejemploNum = false;
+      tarea = () => encolar('obras/' + d.id, () => db.doc('obras/' + d.id).update(datos));
+    } else {
+      const id = nid('o'), entrega = r2(leerNumero(val('f-entrega'))), ahora = Date.now();
+      datos.estado = 'activa'; datos.creado = ahora;
+      datos.tot = {cobrado: entrega > 0 ? entrega : 0, emp: 0, mat: 0, otros: 0, retiros: 0, metros: 0, hecho: 0, pct: 0, n: entrega > 0 ? 1 : 0};
+      tarea = async () => {
+        await escribir(() => db.doc('obras/' + id).set(datos));
+        if (entrega > 0) await escribir(() => db.doc('obras/' + id + '/movimientos/' + nid('m')).set({tipo: 'entrega', categoria: '', monto: entrega, fecha: hoy(), concepto: 'Entrega inicial', creado: ahora}));
+      };
+      despues = () => { location.hash = 'obra-' + id; };
+    }
+  } else if (d.tipo === 'mov') {
+    const clase = radio('f-clase') || 'entrega', monto = r2(leerNumero(val('f-monto')));
+    if (!(monto > 0)) return errorHoja('Poné el monto.');
+    const datos = {tipo: clase === 'entrega' ? 'entrega' : clase === 'retiro' ? 'retiro' : 'gasto',
+      categoria: clase === 'empleados' ? 'empleados' : clase === 'gasto' ? 'otros' : '',
+      monto, fecha: val('f-fecha') || hoy(), concepto: val('f-concepto').trim(), creado: d.creado || Date.now()};
+    const camino = 'obras/' + d.obraId + '/movimientos/' + (d.id || nid('m'));
+    tarea = () => encolar(camino, () => db.doc(camino).set(datos));
+  } else if (d.tipo === 'emp') {
+    const nombre = val('f-nombre').trim(), jornal = r2(leerNumero(val('f-jornal')));
+    if (!nombre) return errorHoja('Poné el nombre.');
+    if (!(jornal > 0)) return errorHoja('Poné cuánto gana por día.');
+    if (d.id) {
+      const camino = 'empleados/' + d.id;
+      tarea = async () => {
+        await encolar(camino, () => db.doc(camino).update({nombre, jornal}));
+        if (jornal !== r2(d.jornal)) actualizarJornal(d.id, jornal, d.semana);
+      };
+    } else {
+      const id = nid('e'), datos = {nombre, jornal, obra: '', baja: false, creado: Date.now()};
+      tarea = () => escribir(() => db.doc('empleados/' + id).set(datos));
+    }
+  } else if (d.tipo === 'ingreso') {
+    const obra = val('f-obra-in'), o = S.obras.get(obra), monto = r2(leerNumero(val('f-monto')));
+    if (!o) return errorHoja('Elegí de qué obra entró la plata.');
+    if (!(monto > 0)) return errorHoja('Poné cuánta plata entró.');
+    const mov = {tipo: 'entrega', categoria: '', monto, fecha: val('f-fecha') || hoy(), concepto: val('f-concepto').trim(), creado: Date.now()};
+    const camino = 'obras/' + obra + '/movimientos/' + nid('m');
+    tarea = async () => {
+      await encolar(camino, () => db.doc(camino).set(mov));
+      // los totales guardados de la obra se ponen al día para que el inicio lo muestre sin abrirla
+      const t = (S.obras.get(obra) || {}).tot || {};
+      await encolar('obras/' + obra, () => db.doc('obras/' + obra).update({tot: {cobrado: r2(num(t.cobrado) + monto), n: num(t.n) + 1}})).catch(() => {});
+    };
+    despues = () => toast('Anotado: ' + plata(monto, mon(o)) + ' en ' + (o.nombre || 'la obra') + '.');
+  } else if (d.tipo === 'pago') {
+    const monto = r2(leerNumero(val('f-monto')));
+    if (!(monto > 0)) return errorHoja('Poné cuánto le pagás.');
+    const pago = {emp: d.emp, monto, fecha: val('f-fecha') || hoy(), creado: Date.now()}, pid = nid('p');
+    tarea = () => cambiarSemana(d.semana, {pagos: {[pid]: pago}}, true);
+    despues = () => toast('Pago anotado.');
+  } else {
+    const datos = {fecha: val('f-fecha') || hoy(), nota: val('f-nota').trim(), creado: d.creado || Date.now()};
+    if (d.modo === 'm') {
+      const x = r2(leerNumero(val('f-metros-av')));
+      if (!x) return errorHoja('Poné cuánto se hizo.');
+      datos.metros = x;
+      datos.rubro = d.rubros && d.rubros.length > 1 ? val('f-rubro') : (d.rubros && d.rubros[0] ? d.rubros[0].id : '');
+      datos.pagado = x > 0 && radio('f-pagado') === 'si';
+      datos.cobro = datos.pagado ? r2(leerNumero(val('f-cobro-monto'))) : 0;
+      if (datos.pagado && !(datos.cobro > 0)) return errorHoja('Poné cuánta plata te dio el cliente.');
+    } else datos.pct = Math.max(0, Math.min(100, Math.round(num(val('f-pct')))));
+    const camino = 'obras/' + d.obraId + '/avances/' + (d.id || nid('a'));
+    tarea = () => encolar(camino, () => db.doc(camino).set(datos));
+  }
+  guardando = true;
+  const btn = $('#f-guardar'); if (btn) btn.disabled = true;
+  try { await tarea(); cerrarHoja(); if (despues) despues(); }
+  catch (e) { errorHoja(msjError(e)); if (btn) btn.disabled = false; }
+  finally { guardando = false; }
+}
+
+async function borrarDeHoja(){
+  if (!hoja || guardando || !S.db) return;
+  const d = hoja, db = S.db;
+  guardando = true;
+  try {
+    if (d.tipo === 'mov') await escribir(() => db.doc('obras/' + d.obraId + '/movimientos/' + d.id).delete());
+    else if (d.tipo === 'avance') await escribir(() => db.doc('obras/' + d.obraId + '/avances/' + d.id).delete());
+    else if (d.tipo === 'emp' || d.tipo === 'menu-emp') {
+      const queda = tieneHistoria(d.id), camino = 'empleados/' + d.id;   // si trabajó o cobró alguna semana, no se borra: sus días siguen contando
+      if (queda) await encolar(camino, () => db.doc(camino).update({baja: true}));
+      else await escribir(() => db.doc(camino).delete());
+      toast(queda ? 'Listo. Lo que trabajó sigue contando en cada obra.' : 'Listo, ya no está en el equipo.');
+    } else {
+      const base = 'obras/' + d.id;
+      const [ms, as] = await Promise.all([db.collection(base + '/movimientos').get(), db.collection(base + '/avances').get()]);
+      cerrarHoja(); cerrarObra(); location.hash = 'obras';
+      for (const x of ms.docs) await escribir(() => db.doc(base + '/movimientos/' + x.id).delete());
+      for (const x of as.docs) await escribir(() => db.doc(base + '/avances/' + x.id).delete());
+      await escribir(() => db.doc(base).delete());
+      toast('Obra borrada.');
+    }
+    cerrarHoja();
+  } catch (e) { if (hoja) errorHoja(msjError(e)); else toast(msjError(e)); }
+  finally { guardando = false; }
+}
+
+/* Un cambio de jornal vale desde la semana que se está mirando; las semanas con pagos quedan como estaban. */
+function actualizarJornal(emp, jornal, desde){
+  for (const k of idsSemanas()) {
+    if (k < desde) continue;
+    const s = semana(k);
+    if (!esObj(s.jornal) || s.jornal[emp] == null || num(s.jornal[emp]) === jornal || pagosDe(s).some(p => p.emp === emp)) continue;
+    cambiarSemana(k, {jornal: {[emp]: jornal}}, true).catch(e => toast(msjError(e)));
+  }
+}
+async function altaEmp(){
+  if (!hoja || !/^(emp|menu-emp)$/.test(hoja.tipo) || !hoja.id || guardando || !S.db) return;
+  const camino = 'empleados/' + hoja.id, db = S.db;
+  guardando = true;
+  try { await encolar(camino, () => db.doc(camino).update({baja: false})); cerrarHoja(); toast('Listo, volvió al equipo.'); }
+  catch (e) { errorHoja(msjError(e)); }
+  finally { guardando = false; }
+}
+async function borrarPago(pid){
+  if (!hoja || hoja.tipo !== 'pago' || guardando || !S.db) return;
+  const d = hoja;
+  guardando = true; d.confirmar = null;
+  try {
+    await cambiarSemana(d.semana, {pagos: {[pid]: {borrado: true}}}, true);
+    if (hoja === d) {
+      const e = S.emps.get(d.emp), c = e ? cuentaEmp(semana(d.semana), e) : null, el = $('#f-monto');
+      if (c && el && !el.value && c.saldo > 0) el.value = aCampo(c.saldo);
+      actualizarHoja();
+    }
+    toast('Pago borrado.');
+  } catch (e) { if (hoja === d) errorHoja(msjError(e)); else toast(msjError(e)); }
+  finally { guardando = false; }
+}
+/* Un día vacío se marca entero en esa obra; si ya es de esa obra pasa a medio día y después se borra.
+   Si estaba cargado en otra obra, pasa a esta. */
+function marcarDia(emp, i, obra, sem){
+  const e = S.emps.get(emp);
+  obra = String(obra || '');
+  if (!e || !S.db || !(S.empFirmes && S.semFirmes) || !(i >= 0 && i < 7) || !/^\d{4}-\d{2}-\d{2}$/.test(sem || '') || (obra && !S.obras.has(obra))) return;
+  sem = lunesDe(sem);
+  const s = semana(sem), c = cuentaEmp(s, e), ahora = c.v[i], k = 'd' + i;
+  abiertas.add(sem + '|' + obra + '|' + emp);   // la fila que se tocó sigue a la vista aunque se le borre el último día
+  let parche;
+  if (!ahora) {
+    parche = {dias: {[emp]: {[k]: 1}}, donde: {[emp]: {[k]: obra}}};
+    if (!esObj(s.jornal) || s.jornal[emp] == null) parche.jornal = {[emp]: num(e.jornal)};   // la semana se queda con el jornal de ese momento
+  } else if (c.ob[i] !== obra) {
+    parche = {donde: {[emp]: {[k]: obra}}};
+    const nom = id => id ? (S.obras.get(id) || {}).nombre || 'otra obra' : 'sin obra';
+    toast((e.nombre || 'Ese empleado') + ': el ' + DIAS[i][1].toLowerCase() + ' pasó de ' + nom(c.ob[i]) + ' a ' + nom(obra) + '.');
+  } else parche = {dias: {[emp]: {[k]: ahora === 1 ? 0.5 : 0}}};
+  cambiarSemana(sem, parche).catch(x => toast(msjError(x)));
+}
+function irSemana(v){
+  const h = '#empleados' + (v && v !== lunesDe(hoy()) ? '-' + v : '');
+  if (location.hash !== h) location.hash = h;
+}
+
+let vaciando = false;
+async function vaciarEjemplos(){
+  if (vaciando || !S.db) return;
+  vaciando = true;
+  const db = S.db;
+  try {
+    for (const o of [...S.obras.values()].filter(x => x.ejemplo)) {
+      const base = 'obras/' + o.id;
+      const [ms, as] = await Promise.all([db.collection(base + '/movimientos').get(), db.collection(base + '/avances').get()]);
+      const movs = ms.docs.map(d => Object.assign({}, d.data(), {id: d.id})), avs = as.docs.map(d => Object.assign({}, d.data(), {id: d.id}));
+      for (const x of movs) if (x.ejemplo) await escribir(() => db.doc(base + '/movimientos/' + x.id).delete());
+      for (const x of avs) if (x.ejemplo) await escribir(() => db.doc(base + '/avances/' + x.id).delete());
+      const cambios = {ejemplo: false, ejemploNum: false, tot: totales(movs.filter(x => !x.ejemplo), avs.filter(x => !x.ejemplo), o)};
+      if (o.ejemploNum) Object.assign(cambios, {presupuesto: 0, metrosTotales: 0, precioMetro: 0});
+      await encolar(base, () => db.doc(base).update(cambios));
+    }
+    toast('Listo. Tus obras quedaron en cero para cargar los números reales.');
+  } catch (e) { toast(msjError(e)); }
+  finally { vaciando = false; }
+}
+
+/* ---------- abrir hojas con sus valores ---------- */
+function hojaObra(id){
+  if (!id) return abrirHoja({tipo: 'obra', id: null, filas: [0], sig: 1}, {'f-modo-pct': true, 'f-moneda-ARS': true});
+  const o = S.obras.get(id); if (!o) return;
+  const v = {'f-nombre': o.nombre || '', 'f-cliente': o.cliente || '', 'f-detalle': o.detalle || '', 'f-presupuesto': aCampo(o.presupuesto)};
+  const rub = rubrosDe(o), filas = rub.length ? rub.map((r, i) => i) : [0];
+  rub.forEach((r, i) => { v['f-r' + i + '-id'] = r.id; v['f-r' + i + '-nombre'] = r.nombre; v['f-r' + i + '-precio'] = aCampo(r.precio); v['f-r' + i + '-unidad'] = r.unidad; v['f-r' + i + '-total'] = aCampo(r.total); });
+  v[o.modo === 'm' ? 'f-modo-m' : 'f-modo-pct'] = true;
+  v['f-moneda-' + mon(o)] = true;
+  v[o.estado === 'terminada' ? 'f-estado-terminada' : 'f-estado-activa'] = true;
+  abrirHoja({tipo: 'obra', id, filas, sig: filas.length}, v);
+}
+function hojaMov(clase, id){
+  const o = S.obras.get(S.abierta); if (!o) return;
+  const d = {tipo: 'mov', obraId: o.id, id: null, moneda: mon(o)}, v = {'f-fecha': hoy()};
+  if (id) {
+    const x = S.movs.find(m => m.id === id); if (!x) return;
+    d.id = id; d.creado = num(x.creado) || Date.now(); clase = claseMov(x);
+    v['f-monto'] = aCampo(x.monto); v['f-fecha'] = x.fecha || hoy(); v['f-concepto'] = x.concepto || '';
+  }
+  v['f-clase-' + clase] = true;
+  abrirHoja(d, v);
+}
+/* El precio del rubro, como está hoy en la obra. */
+const precioRubro = (obraId, rubro) => { const o = S.obras.get(obraId), rs = o ? rubrosDe(o) : [], r = rs.find(q => q.id === rubro) || rs[0]; return r ? num(r.precio) : 0; };
+
+function hojaAvance(id, rubro){
+  const o = S.obras.get(S.abierta); if (!o) return;
+  const t = totales(S.movs, S.avs, o), rub = rubrosDe(o), pm = metrosPorRubro(S.avs, rub);
+  const d = {tipo: 'avance', obraId: o.id, id: null, modo: o.modo === 'm' ? 'm' : 'pct', previo: 0, previoRubro: '', cobroManual: false, moneda: mon(o),
+    rubros: rub.map(r => ({id: r.id, nombre: r.nombre, unidad: r.unidad, total: r.total, precio: r.precio, llevas: r2(pm[r.id])}))};
+  const v = {'f-fecha': hoy(), 'f-pct': String(t.pct), 'f-pagado-no': true};
+  if (rubro != null && rub.some(r => r.id === rubro)) v['f-rubro'] = rubro;
+  if (id) {
+    const x = S.avs.find(a => a.id === id); if (!x) return;
+    d.id = id; d.creado = num(x.creado) || Date.now(); d.modo = typeof x.metros === 'number' ? 'm' : 'pct';
+    d.previo = typeof x.metros === 'number' ? x.metros : 0;
+    if (d.modo === 'm' && !d.rubros.length) d.rubros = [{id: '', nombre: '', unidad: o.unidad || 'm²', total: 0, precio: 0, llevas: 0}];
+    if (d.modo === 'm') { d.previoRubro = d.rubros.some(r => r.id === String(x.rubro || '')) ? String(x.rubro || '') : d.rubros[0].id; v['f-rubro'] = d.previoRubro; }
+    if (x.pagado) {   // si lo cobrado no es justo metros por precio, es una cifra puesta a mano y no se pisa
+      v['f-pagado-no'] = false; v['f-pagado-si'] = true; v['f-cobro-monto'] = aCampo(x.cobro);
+      d.cobroManual = Math.abs(num(x.cobro) - r2(num(x.metros) * precioRubro(o.id, d.previoRubro))) > 0.5;
+    }
+    v['f-fecha'] = x.fecha || hoy(); v['f-nota'] = x.nota || '';
+    if (d.modo === 'm') v['f-metros-av'] = aCampo(x.metros); else v['f-pct'] = String(Math.round(num(x.pct)));
+  }
+  abrirHoja(d, v);
+}
+/* Plata que entró: se elige la obra y se anota como entrega del cliente. */
+function hojaIngreso(){
+  const obras = [...S.obras.values()].filter(o => o.estado !== 'terminada').sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'))
+    .map(o => ({id: o.id, nombre: o.nombre || 'Obra sin nombre', moneda: mon(o)}));
+  if (!obras.length) return;
+  abrirHoja({tipo: 'ingreso', obras}, {'f-fecha': hoy(), 'f-obra-in': obras.length === 1 ? obras[0].id : '?'});
+}
+function hojaEmp(id){
+  const r = ruta(), sem = r.vista === 'empleados' ? r.semana : lunesDe(hoy());
+  if (!id) return abrirHoja({tipo: 'emp', id: null, semana: sem}, {});
+  const e = S.emps.get(id); if (!e) return;
+  abrirHoja({tipo: 'emp', id, jornal: num(e.jornal), baja: !!e.baja, semana: sem}, {'f-nombre': e.nombre || '', 'f-jornal': aCampo(e.jornal)});
+}
+function hojaPago(id){
+  const r = ruta(), e = S.emps.get(id);
+  if (!e || r.vista !== 'empleados') return;
+  const c = cuentaEmp(semana(r.semana), e);
+  abrirHoja({tipo: 'pago', emp: id, nombre: e.nombre || '', semana: r.semana, confirmar: null}, {'f-monto': c.saldo > 0 ? aCampo(c.saldo) : '', 'f-fecha': hoy()});
+}
+
+/* ---------- copiar y exportar ---------- */
+function resumenCliente(){
+  const o = S.obras.get(S.abierta); if (!o) return '';
+  const c = cuenta(o, conTrabajo(totales(S.movs, S.avs, o), o)), m = mon(o);
+  const l = ['*' + (o.nombre || 'Obra') + '*'];
+  if (c.porM) {
+    const pm = metrosPorRubro(S.avs, c.rub);
+    c.rub.forEach(r => l.push((r.nombre ? r.nombre + ': ' : '') + cant(pm[r.id] || 0) + (r.total > 0 ? ' de ' + cant(r.total) : '') + ' ' + r.unidad + ' × ' + plata(r.precio, m) + ' = ' + plata((pm[r.id] || 0) * r.precio, m)));
+    l.push('Trabajo hecho: ' + plata(c.hecho, m) + (c.sabeTotal ? ' de ' + plata(c.presupuesto, m) + ' (' + pct(c.avance) + ')' : ''));
+  } else {
+    l.push('Avance: ' + pct(c.avance));
+    if (c.sabeTotal) l.push('Presupuesto: ' + plata(c.presupuesto, m));
+  }
+  l.push('Entregado: ' + plata(c.cobrado, m));
+  S.movs.filter(x => x.tipo === 'entrega').concat(cobrosMetros(S.avs, o)).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '')).forEach(x => l.push('  ' + fechaCorta(x.fecha, true) + ' · ' + plata(x.monto, m) + (x.concepto ? ' · ' + x.concepto : '')));
+  if (c.sabeTotal) l.push('Saldo: ' + plata(Math.max(0, c.faltaCobrar), m));
+  else if (c.porM && c.sabeHecho) l.push(c.adelanto > 0.5 ? 'A cuenta de trabajo por hacer: ' + plata(c.adelanto, m) : 'Saldo por trabajo hecho: ' + plata(c.deuda, m));
+  return l.join('\n').replace(/\u00a0/g, ' ');
+}
+function copiar(){
+  const t = resumenCliente();
+  try { navigator.clipboard.writeText(t).then(() => toast('Resumen copiado. Pegalo en WhatsApp.'), () => toast('No se pudo copiar acá.')); }
+  catch (_) { toast('No se pudo copiar acá.'); }
+}
+async function exportar(){
+  const o = S.obras.get(S.abierta); if (!o || !S.descargas) return;
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', n = v => String(r2(v)).replace('.', ',');
+  const filas = [['Fecha', 'Tipo', 'Detalle', 'Entra', 'Sale'].map(q).join(';')];
+  S.movs.concat(cobrosMetros(S.avs, o), jornalesObra(o)).sort((a, b) => -ordenMov(a, b)).forEach(x => filas.push([q(fechaCorta(x.fecha, true)), q(etiquetaMov(x)), q((x.concepto || '') + (x.jornales ? ' · ' + diasPal(x.dias) : '')), x.tipo === 'entrega' ? n(x.monto) : '', x.tipo === 'entrega' ? '' : n(x.monto)].join(';')));
+  const nombre = String(o.nombre || 'obra').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'obra';
+  try { await S.descargas.save({filename: nombre + '-movimientos.csv', data: '\ufeff' + filas.join('\r\n')}); toast('Archivo guardado.'); }
+  catch (e) { if (!e || e.code !== 'declined') toast('No se pudo bajar el archivo acá.'); }
+}
+
+/* ---------- copia de seguridad ---------- */
+const idValido = x => typeof x === 'string' && x.length > 0 && x.length < 200 && !/[\/\u0000]/.test(x) && x !== '.' && x !== '..' && !/^__.*__$/.test(x);
+const entradas = l => (Array.isArray(l) ? l : []).filter(x => esObj(x) && idValido(x.id) && esObj(x.data));
+async function bajarCopia(){
+  if (!S.db || !S.descargas || guardando) return;
+  if (!(S.obrasFirmes && S.empFirmes && S.semFirmes)) return errorHoja('Todavía no llegaron todos los datos. Revisá la conexión y probá de nuevo.');
+  if (S.pend > 0 || [...colaSem.values()].some(c => c.espera || c.vuelo)) return errorHoja('Esperá un momento a que termine de guardar y probá de nuevo.');
+  guardando = true;
+  try {
+    const db = S.db, obras = [], sinId = x => { const d = Object.assign({}, x); delete d.id; return d; };
+    for (const o of S.obras.values()) {
+      const base = 'obras/' + o.id;
+      const [ms, as] = await Promise.all([db.collection(base + '/movimientos').get(), db.collection(base + '/avances').get()]);
+      obras.push({id: o.id, data: sinId(o), movimientos: ms.docs.map(x => ({id: x.id, data: x.data()})), avances: as.docs.map(x => ({id: x.id, data: x.data()}))});
+    }
+    const copia = {app: 'caja-de-obras', formato: 1, fecha: new Date().toISOString(), obras,
+      empleados: [...S.emps.values()].map(e => ({id: e.id, data: sinId(e)})),
+      semanas: [...S.sems.entries()].map(x => ({id: x[0], data: x[1]}))};
+    await S.descargas.save({filename: 'caja-de-obras-copia-' + hoy() + '.json', data: JSON.stringify(copia)});
+    toast('Copia guardada.');
+  } catch (e) { if (!e || e.code !== 'declined') errorHoja('No se pudo bajar la copia acá.'); }
+  finally { guardando = false; }
+}
+function leerCopia(input){
+  const f = input.files && input.files[0];
+  if (!f || !hoja || hoja.tipo !== 'copia') return;
+  const lector = new FileReader();
+  const mal = t => { if (hoja && hoja.tipo === 'copia') { hoja.copia = null; $('#f-copia').innerHTML = ''; errorHoja(t); } };
+  lector.onerror = () => mal('No se pudo leer el archivo.');
+  lector.onload = () => {
+    if (!hoja || hoja.tipo !== 'copia') return;
+    let c = null;
+    try { c = JSON.parse(String(lector.result)); } catch (_) {}
+    if (!esObj(c) || c.app !== 'caja-de-obras' || !Array.isArray(c.obras)) return mal('Ese archivo no es una copia de Caja de obras.');
+    const obras = entradas(c.obras).map(o => ({id: o.id, data: o.data, movimientos: entradas(o.movimientos), avances: entradas(o.avances)}));
+    const copia = {obras, empleados: entradas(c.empleados), semanas: entradas(c.semanas)};
+    const nm = obras.reduce((a, o) => a + o.movimientos.length, 0), na = obras.reduce((a, o) => a + o.avances.length, 0);
+    copia.total = obras.length + nm + na + copia.empleados.length + copia.semanas.length;
+    if (!copia.total) return mal('Esa copia está vacía.');
+    hoja.copia = copia;
+    const cu = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios), dia = /^\d{4}-\d{2}-\d{2}/.test(c.fecha || '') ? ' del ' + fechaCorta(String(c.fecha).slice(0, 10), true) : '';
+    $('#f-error').hidden = true;
+    $('#f-copia').innerHTML = '<p class="linea">Copia' + dia + ': <b>' + cu(obras.length, 'obra', 'obras') + '</b>, ' + cu(nm, 'movimiento', 'movimientos') + ', ' + cu(na, 'carga de avance', 'cargas de avance') + ', <b>' +
+      cu(copia.empleados.length, 'empleado', 'empleados') + '</b> y ' + cu(copia.semanas.length, 'semana', 'semanas') + '.</p>' +
+      '<button type="button" class="btn pri" data-a="copia-cargar" data-k="copia-cargar">Cargar estos datos</button><p class="calc" id="f-copia-prog" role="status"></p>';
+  };
+  lector.readAsText(f);
+}
+async function cargarCopia(){
+  if (!hoja || hoja.tipo !== 'copia' || !hoja.copia || guardando || !S.db) return;
+  if (!(S.obrasFirmes && S.empFirmes && S.semFirmes)) return errorHoja('Todavía no llegaron todos los datos. Revisá la conexión y probá de nuevo.');
+  const c = hoja.copia, db = S.db, pasos = [];
+  for (const o of c.obras) {
+    pasos.push(['obras/' + o.id, o.data]);
+    for (const m of o.movimientos) pasos.push(['obras/' + o.id + '/movimientos/' + m.id, m.data]);
+    for (const a of o.avances) pasos.push(['obras/' + o.id + '/avances/' + a.id, a.data]);
+  }
+  for (const e of c.empleados) pasos.push(['empleados/' + e.id, e.data]);
+  for (const s of c.semanas) pasos.push(['semanas/' + s.id, s.data]);
+  guardando = true;
+  const boton = document.querySelector('[data-a="copia-cargar"]'); if (boton) boton.disabled = true;
+  try {
+    let n = 0;
+    for (const p of pasos) {
+      await encolar(p[0], () => db.doc(p[0]).set(p[1]));
+      n++;
+      const prog = $('#f-copia-prog'); if (prog) prog.textContent = 'Cargando ' + n + ' de ' + pasos.length + '…';
+    }
+    cerrarHoja(); toast('Copia cargada.');
+  } catch (e) { if (boton) boton.disabled = false; if (hoja) errorHoja(msjError(e)); else toast(msjError(e)); }
+  finally { guardando = false; }
+}
+
+/* ---------- eventos ---------- */
+const txtBorrar = () => !hoja ? ['Borrar', 'Sí, borrar'] : /^(obra|menu)$/.test(hoja.tipo) ? ['Borrar obra', 'Sí, borrar todo'] : /^(emp|menu-emp)$/.test(hoja.tipo) ? ['Quitar del equipo', 'Sí, quitar'] : ['Borrar', 'Sí, borrar'];
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (!b) { if (e.target.id === 'sheet') cerrarHoja(); return; }
+  const a = b.dataset.a;
+  if (a === 'nueva-obra') hojaObra(null);
+  else if (a === 'editar-obra') hojaObra(S.abierta);
+  else if (a === 'nuevo-mov') hojaMov(b.dataset.clase);
+  else if (a === 'editar-mov') hojaMov(null, b.dataset.id);
+  else if (a === 'nuevo-avance') hojaAvance(null, b.dataset.rubro);
+  else if (a === 'rubro-mas') cambiarRubros(h => { h.filas.push(h.sig++); });
+  else if (a === 'rubro-menos') cambiarRubros(h => { h.filas = h.filas.filter(k => String(k) !== b.dataset.fila); });
+  else if (a === 'editar-avance') hojaAvance(b.dataset.id);
+  else if (a === 'cerrar') cerrarHoja();
+  else if (a === 'menu-obra') { const o = S.obras.get(b.dataset.id); if (o) abrirHoja({tipo: 'menu', id: o.id, nombre: o.nombre || 'Obra sin nombre'}); }
+  else if (a === 'menu-editar') { const id = hoja && hoja.id; cerrarHoja(); if (id) hojaObra(id); }
+  else if (a === 'filtro') { S.filtro = b.dataset.v; render(); }
+  else if (a === 'mov-filtro') { S.movFiltro = b.dataset.v; render(); }
+  else if (a === 'vaciar-ejemplos') vaciarEjemplos();
+  else if (a === 'copiar') copiar();
+  else if (a === 'exportar') exportar();
+  else if (a === 'pct-d') { const r = $('#f-pct'); r.value = Math.max(0, Math.min(100, Math.round(num(r.value) / 5) * 5 + num(b.dataset.d))); actualizarHoja(); }
+  else if (a === 'pedir-borrar') $('#zona-borrar').innerHTML = '<span>¿Seguro?</span><button type="button" class="btn del" data-a="borrar-si">' + txtBorrar()[1] + '</button><button type="button" class="btn" data-a="borrar-no">No</button>';
+  else if (a === 'borrar-no') $('#zona-borrar').innerHTML = '<button type="button" class="btn del" data-a="pedir-borrar">' + txtBorrar()[0] + '</button>';
+  else if (a === 'borrar-si') borrarDeHoja();
+  else if (a === 'semana') irSemana(b.dataset.v);
+  else if (a === 'dia') marcarDia(b.dataset.emp, +b.dataset.i, b.dataset.obra, b.dataset.sem);
+  else if (a === 'sumar') {
+    abiertas.add(b.dataset.sem + '|' + (b.dataset.obra || '') + '|' + b.dataset.emp); render();
+    const el = document.querySelector('[data-k="dia-' + ((b.dataset.obra || '') + '-' + b.dataset.emp).replace(/["\\]/g, '') + '-0"]'); if (el) el.focus({preventScroll: true});
+  }
+  else if (a === 'sem-obra' || a === 'ver-semana') {
+    const v = b.dataset.v || b.dataset.sem;
+    S.semObra = /^\d{4}-\d{2}-\d{2}$/.test(v || '') && lunesDe(v) !== lunesDe(hoy()) ? lunesDe(v) : null; render();
+    if (a === 'ver-semana') { const p = $('#mano'); if (p) p.scrollIntoView({block: 'start'}); }
+  }
+  else if (a === 'ir-pagos') { const p = $('#pagos'); if (p) p.scrollIntoView({block: 'start'}); }
+  else if (a === 'nuevo-emp') hojaEmp(null);
+  else if (a === 'editar-emp') hojaEmp(b.dataset.id);
+  else if (a === 'menu-emp') { const x = S.emps.get(b.dataset.id); if (x) abrirHoja({tipo: 'menu-emp', id: x.id, nombre: x.nombre || 'Sin nombre', baja: !!x.baja}); }
+  else if (a === 'menu-emp-editar') { const id = hoja && hoja.id; cerrarHoja(); if (id) hojaEmp(id); }
+  else if (a === 'ingreso') hojaIngreso();
+  else if (a === 'copia') abrirHoja({tipo: 'copia'});
+  else if (a === 'copia-bajar') bajarCopia();
+  else if (a === 'copia-elegir') { const f = $('#f-archivo'); if (f) { f.value = ''; f.click(); } }
+  else if (a === 'copia-cargar') cargarCopia();
+  else if (a === 'salir') { if (APARTE && APARTE.salir) APARTE.salir(); }
+  else if (a === 'pagar') hojaPago(b.dataset.id);
+  else if (a === 'emp-alta') altaEmp();
+  else if (a === 'pago-pedir') { if (hoja) { hoja.confirmar = b.dataset.id; actualizarHoja(); } }
+  else if (a === 'pago-no') { if (hoja) { hoja.confirmar = null; actualizarHoja(); } }
+  else if (a === 'pago-si') borrarPago(b.dataset.id);
+});
+document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'hoja') guardarHoja(); });
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.matches && t.matches('[data-plata]')) formatearPlata(t, e);
+  if (hoja && t.id === 'f-cobro-monto') hoja.cobroManual = true;   // lo que se cobró lo indica quien carga
+  if (hoja) { const er = $('#f-error'); if (er) er.hidden = true; actualizarHoja(); }
+});
+document.addEventListener('change', e => { if (e.target && e.target.id === 'f-archivo') leerCopia(e.target); if (hoja) actualizarHoja(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && hoja) cerrarHoja(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) colaSem.forEach((c, id) => enviarSemana(id)); });   // si salís de la app, lo marcado se guarda ya
+window.addEventListener('hashchange', alCambiarRuta);
+
+/* ---------- arranque (conserva lo que se estaba cargando si la página se actualiza) ---------- */
+let arrancado = false;
+function start(d){
+  if (arrancado) return;
+  arrancado = true;
+  d = d || {};
+  if (d.filtro) S.filtro = d.filtro;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d.semObra || '')) S.semObra = lunesDe(d.semObra);
+  const r = ruta();
+  if (r.vista === 'obra') { S.abierta = r.id; if (d.movFiltro) S.movFiltro = d.movFiltro; }
+  render();
+  conectar();
+  if (d.hoja && d.hoja.desc) abrirHoja(d.hoja.desc, d.hoja.vals);
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({filtro: S.filtro, movFiltro: S.movFiltro, semObra: S.semObra, hoja: hoja ? {desc: hoja, vals: leerVals()} : null}));
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>

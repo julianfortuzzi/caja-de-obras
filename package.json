@@ -1,0 +1,16 @@
+{
+  "name": "caja-de-obras",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Caja de obras: app para llevar la plata de las obras desde el celular",
+  "scripts": {
+    "construir": "node aparte/construir.mjs",
+    "build": "node aparte/construir.mjs",
+    "emuladores": "npx --yes firebase-tools@15 emulators:start --only auth,firestore --project demo-caja",
+    "probar": "node pruebas/todo.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "firebase": "^13.5.1"
+  }
+}

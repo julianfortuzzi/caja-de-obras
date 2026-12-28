@@ -1,0 +1,46 @@
+// La app servida en una subcarpeta, como en GitHub Pages (https://usuario.github.io/caja-de-obras/).
+const { chromium, AQUI, REPO, SALIDA, AUTH, PROY, FS, out, ok, limpio, espera, hasta, servidor, armar, lista, uno, crearUsuario, path, fs } = require('./comun.js');
+(async () => {
+  await fetch(AUTH + '/emulator/v1/projects/' + PROY + '/accounts', { method: 'DELETE' });
+  await fetch(FS + '/emulator/v1/projects/' + PROY + '/databases/(default)/documents', { method: 'DELETE' });
+  await fetch(AUTH + '/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-clave', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'dueno@prueba.test', password: 'clave-uno-123', returnSecureToken: true }) });
+  const DIR = path.join(SALIDA, 'sitio6'); const v1 = armar(DIR, 'v1');
+  const s = await servidor(DIR, 4179, '/caja-de-obras');
+  const WEB = 'http://127.0.0.1:4179/caja-de-obras/';
+  const b = await chromium.launch(); const errs = [];
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('pageerror: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 300)); });
+  const txt = async sel => limpio(await page.locator(sel).first().innerText());
+  const ver = (sel, t, ms = 8000) => hasta(async () => (await txt(sel)).toLowerCase().includes(t.toLowerCase()), ms);
+  await page.goto('http://127.0.0.1:4179/caja-de-obras');   // sin la barra final: el servidor redirige
+  ok('sin la barra final redirige y abre', page.url() === WEB && await page.locator('#a-correo').count() === 1, page.url());
+  await page.fill('#a-correo', 'dueno@prueba.test'); await page.fill('#a-clave', 'clave-uno-123'); await page.click('#a-entrar');
+  await page.waitForSelector('.acceso', { state: 'detached', timeout: 10000 });
+  await page.click('[data-a="nueva-obra"]'); await page.waitForSelector('#f-nombre');
+  await page.fill('#f-nombre', 'Obra Uno'); await page.type('#f-presupuesto', '1000000'); await page.click('#f-guardar');
+  await page.waitForFunction(() => location.hash.startsWith('#obra-'), null, { timeout: 10000 });
+  await page.click('a[href="#obras"]'); await ver('.cards', 'Obra Uno');
+  const reg = await hasta(() => page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return r && r.active && navigator.serviceWorker.controller ? { scope: r.scope, sw: r.active.scriptURL } : null; }), 15000);
+  ok('el service worker queda a cargo solo de la subcarpeta', !!reg && reg.scope === WEB && reg.sw === WEB + 'sw.js', reg);
+  const guardado = await page.evaluate(async () => { const k = (await caches.keys())[0]; const c = await caches.open(k); return (await c.keys()).map(r => r.url.replace(location.origin, '')); });
+  ok('lo guardado en el teléfono está todo dentro de la subcarpeta', guardado.length >= 14 && guardado.every(u => u.startsWith('/caja-de-obras/')) && guardado.includes('/caja-de-obras/'), guardado);
+  const man = await page.evaluate(async () => { const l = document.querySelector('link[rel="manifest"]'); const m = await (await fetch(l.href)).json(); return { inicio: new URL(m.start_url, l.href).href, alcance: new URL(m.scope, l.href).href, id: m.id, iconos: m.icons.map(i => new URL(i.src, l.href).pathname) }; });
+  ok('el manifiesto apunta a la subcarpeta', man.inicio === WEB && man.alcance === WEB && man.id === undefined && man.iconos.every(i => i.startsWith('/caja-de-obras/iconos/')), man);
+  await ctx.setOffline(true);
+  await page.reload();
+  ok('sin señal abre desde la subcarpeta con los datos', await ver('.cards', 'Obra Uno', 12000) && await ver('[data-a="copia"]', '(v1)'), await txt('#view').catch(e => String(e)));
+  await page.goto(WEB + '#empleados');
+  ok('sin señal también abre en otra pestaña de la app', await ver('#view', 'Cargá a tus empleados', 12000) && page.url() === WEB + '#empleados', await txt('#view').catch(e => String(e)));
+  await ctx.setOffline(false);
+  const v2 = armar(DIR, 'v2');
+  await page.goto(WEB); await ver('[data-a="copia"]', '(v2)');
+  ok('la versión nueva llega también en la subcarpeta', (await page.evaluate(() => document.querySelector('meta[name="caja:version"]').content)) === v2);
+  const fuera = s.estado.crudos.filter(p => !p.startsWith('/caja-de-obras'));
+  ok('nunca pide nada fuera de la subcarpeta', fuera.length === 0, fuera);
+  const raros = errs.filter(e => !/ERR_INTERNET_DISCONNECTED|Could not reach Cloud Firestore backend/.test(e));
+  ok('sin errores fuera de los esperados', raros.length === 0, raros);
+  console.log(out.join('\n'));
+  await b.close(); s.cerrar();
+})().catch(e => { console.log(out.join('\n')); console.error('ROTO', e); process.exit(1); });

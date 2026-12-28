@@ -1,0 +1,1 @@
+window.CAJA_CONFIG = { firebase: { apiKey: "AIzaSyD-clave-de-prueba-que-no-existe-0000", authDomain: "demo-no-existe-caja.firebaseapp.com", projectId: "demo-no-existe-caja", storageBucket: "", messagingSenderId: "", appId: "1:000000000000:web:0000000000000000000000" } };
